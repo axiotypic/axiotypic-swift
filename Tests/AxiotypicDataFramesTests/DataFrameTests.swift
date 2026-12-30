@@ -107,6 +107,19 @@ struct SeriesTests {
         #expect(series.values == .float64([nil, nil, .infinity, -.infinity, 100, 1.5]))
     }
 
+    @Test func readsTheLargestWholeNumbersInOtherSpellings() throws {
+        func read(_ type: String, _ number: String) throws -> SeriesValues {
+            let json = #"{"vec":{"d":"\#(type)","v":[\#(number)]}}"#
+            return try JSONDecoder().decode(Series.self, from: Data(json.utf8)).values
+        }
+        #expect(try read("int64", "9223372036854775807.0") == .int64([.max]))
+        #expect(try read("int64", "-9.223372036854775808e18") == .int64([.min]))
+        #expect(try read("uint64", "18446744073709551615.0") == .uint64([.max]))
+        #expect(throws: DecodingError.self) { try read("int64", "9223372036854775807.5") }
+        #expect(throws: DecodingError.self) { try read("int64", "9223372036854775808.0") }
+        #expect(throws: DecodingError.self) { try read("int32", "2147483648.0") }
+    }
+
     @Test func refusesCategoriesAndLabelsThatDoNotFit() {
         let values = SeriesValues.string(["a", "b"])
         #expect(throws: DataFrameError.self) { try Series(values: values, categories: Categories(.string(["a"]))) }

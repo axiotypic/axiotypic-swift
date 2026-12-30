@@ -140,7 +140,16 @@ struct IntegerCell<Value: FixedWidthInteger & Codable & Sendable>: Cell {
     let value: Value?
 
     init(_ value: Value?) { self.value = value }
-    init(from decoder: any Decoder) throws { value = try decoder.numberCell { try $0.decode(Value.self) } }
+
+    init(from decoder: any Decoder) throws {
+        value = try decoder.numberCell {
+            if let value = try? $0.decode(Value.self) { return value }
+            // JSONDecoder refuses some numbers at the ends of the range, such as 1.8446744073709551615e19 as a UInt64. A
+            // Decimal has all their digits, and its description is that of a whole number only if it is one.
+            return Value(try $0.decode(Decimal.self).description)
+        }
+    }
+
     func encode(to encoder: any Encoder) throws { try encoder.write(value) }
 
     static func double(_ value: Value) -> Double? { Double(value) }
