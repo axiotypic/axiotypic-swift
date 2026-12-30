@@ -1,0 +1,106 @@
+import AxiotypicDataFrames
+import AxiotypicValues
+import Foundation
+import Testing
+
+struct DataFrameTests {
+    @Test func writesWhatItReads() throws {
+        let months = [CalendarDate(year: 2026, month: 10, day: 1), CalendarDate(year: 2026, month: 11, day: 1)]
+        let frame = try DataFrame(
+            name: "words",
+            columns: [
+                Series(name: "month", values: .date(months)),
+                Series(name: "learned", values: .int32([12, nil]), allowsMissing: true),
+                Series(
+                    name: "level",
+                    values: .int8([1, 0]),
+                    categories: Categories(.int8([0, 1]), isOrdered: true),
+                    labels: Labels(["Emerging", "Achieved"], for: .int8([0, 1]))
+                ),
+            ]
+        )
+
+        let read = try DataFrame(json: frame.json())
+        #expect(read.rowCount == 2)
+        #expect(read["month"]?.values == .date(months))
+        #expect(read["learned"]?.values.doubles == [12, nil])
+        #expect(read["level"]?.valueLabels == ["Achieved", "Emerging"])
+        #expect(read["other"] == nil)
+        // Labels from JSON are in alphabetical order.
+        #expect(read["level"]?.labels == Labels(["Achieved", "Emerging"], for: .int8([1, 0])))
+    }
+
+    @Test func writesTheTypeBeforeTheValues() throws {
+        let frame = try DataFrame(columns: [Series(values: .float64([1, -0.0, .nan, .infinity]))])
+        let json = String(decoding: try frame.json(), as: UTF8.self)
+        #expect(json == #"{"col":[{"vec":{"d":"float64","l":4,"v":[1,-0,"NaN","Infinity"]}}]}"#)
+    }
+
+    @Test func keepsTheColumnsItKnowsIfOneHasANewType() throws {
+        let json = #"""
+            {"col":[
+              {"name":"a","vec":{"d":"int32","l":1,"v":[1]}},
+              {"name":"b","vec":{"d":"int128","l":1,"v":[1]}}
+            ]}
+            """#
+        let frame = try DataFrame(json: Data(json.utf8))
+        #expect(frame.columns.map(\.name) == ["a"])
+        #expect(frame.unsupportedColumns.map(\.type) == ["int128"])
+        #expect(throws: EncodingError.self) { try frame.json() }
+    }
+
+    @Test(arguments: [
+        (#"["private"]"#, "int32"), ("[4242.5]", "int32"), ("[4242]", "int8"), (#"["private"]"#, "date"),
+        ("[4242e99]", "decimal"),
+    ])
+    func keepsValuesOutOfErrors(_ values: String, _ type: String) {
+        let json = #"{"col":[{"name":"a","vec":{"d":"\#(type)","l":1,"v":\#(values)}}]}"#
+        let error = #expect(throws: DecodingError.self) { try DataFrame(json: Data(json.utf8)) }
+        let text = String(describing: error)
+        #expect(!text.contains("private") && !text.contains("4242"))
+    }
+
+    @Test func refusesColumnsOfDifferentLengths() {
+        #expect(throws: DataFrameError.self) {
+            try DataFrame(columns: [Series(values: .bool([true])), Series(values: .bool([]))])
+        }
+    }
+}
+
+struct SeriesTests {
+    @Test func refusesAMissingValueUnlessTheTypeAllowsIt() throws {
+        #expect(throws: DataFrameError.self) { try Series(values: .int32([1, nil])) }
+        #expect(throws: Never.self) { try Series(values: .int32([1, nil]), allowsMissing: true) }
+    }
+
+    @Test func refusesValuesThatNETCannotRead() {
+        #expect(throws: DataFrameError.self) { try Series(values: .int16([.max]), allowsMissing: true) }
+        #expect(throws: DataFrameError.self) { try Series(values: .float16([70000])) }
+        #expect(throws: DataFrameError.self) { try Series(values: .char(["😀"])) }
+        #expect(throws: DataFrameError.self) { try Series(values: .decimal([Decimal(string: "1e-29")])) }
+        #expect(throws: DataFrameError.self) { try Series(values: .datetimeoffset([DateTime("2026-12-30T09:30")])) }
+    }
+
+    @Test func readsOtherSpellingsOfNumbers() throws {
+        let json = #"{"vec":{"d":"NA_Float64","v":["nan","NULL","INFINITY","-infinity",1E2,1.50]}}"#
+        let series = try JSONDecoder().decode(Series.self, from: Data(json.utf8))
+        #expect(series.values == .float64([nil, nil, .infinity, -.infinity, 100, 1.5]))
+    }
+
+    @Test func refusesCategoriesAndLabelsThatDoNotFit() {
+        let values = SeriesValues.string(["a", "b"])
+        #expect(throws: DataFrameError.self) { try Series(values: values, categories: Categories(.string(["a"]))) }
+        #expect(throws: DataFrameError.self) { try Series(values: values, categories: Categories(.int8([1]))) }
+        #expect(throws: DataFrameError.self) {
+            try Series(values: values, labels: Labels(["A"], for: .string(["a", "b"])))
+        }
+        #expect(throws: DataFrameError.self) {
+            try Series(values: values, labels: Labels(["A", "A"], for: .string(["a", "b"])))
+        }
+    }
+
+    @Test func keepsTextThatSwiftTakesToBeEqual() throws {
+        let values = SeriesValues.string(["\u{e9}", "e\u{301}"])
+        #expect(throws: Never.self) { try Series(values: values, categories: Categories(values)) }
+    }
+}
