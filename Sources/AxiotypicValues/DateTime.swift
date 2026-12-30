@@ -9,6 +9,8 @@ public struct DateTime: Hashable, Sendable {
     public static let ticksPerSecond: Int64 = 10_000_000
 
     private static let ticksPerDay = 86400 * ticksPerSecond
+    /// The years 1 to 9999 in UTC, as ticks after the start of 1970.
+    private static let instants = -62_135_596_800 * ticksPerSecond..<253_402_300_800 * ticksPerSecond
 
     /// The local date.
     public let date: CalendarDate
@@ -17,13 +19,17 @@ public struct DateTime: Hashable, Sendable {
     /// The minutes that the local time is ahead of UTC, or `nil` if the offset is not known.
     public let offsetMinutes: Int?
 
-    /// Creates a date and time, or returns `nil` if the time is not within a day or the offset is beyond 14 hours.
+    /// Creates a date and time.
+    ///
+    /// It returns `nil` if the time is not within a day, the offset is beyond 14 hours, or the time in UTC is outside the
+    /// years 1 to 9999.
     public init?(date: CalendarDate, ticksSinceMidnight: Int64 = 0, offsetMinutes: Int? = nil) {
         guard (0..<Self.ticksPerDay).contains(ticksSinceMidnight) else { return nil }
         guard (-840...840).contains(offsetMinutes ?? 0) else { return nil }
         self.date = date
         self.ticksSinceMidnight = ticksSinceMidnight
         self.offsetMinutes = offsetMinutes
+        guard Self.instants.contains(ticksSince1970) else { return nil }
     }
 
     /// The number of ticks after the start of 1970 in UTC.

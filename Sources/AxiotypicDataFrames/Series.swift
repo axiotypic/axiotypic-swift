@@ -28,7 +28,7 @@ public struct Series: Hashable, Sendable {
         self.values = values
         self.allowsMissing = allowsMissing
         self.categories = categories?.values.count == 0 ? nil : categories
-        self.labels = labels?.values.count == 0 ? nil : labels
+        self.labels = labels?.isEmpty == true ? nil : labels
 
         try check(values, "value")
         if let categories {
@@ -92,7 +92,8 @@ public struct Categories: Hashable, Sendable {
 
 /// Text to show in place of values.
 ///
-/// No two values share a label.
+/// No two values share a label. Labels that Swift takes to be equal, such as "é" and "e" with a combining accent, count as
+/// one, because `JSONEncoder` and `JSONDecoder` keep only one of them.
 public struct Labels: Hashable, Sendable {
     /// The labels.
     ///
@@ -108,6 +109,8 @@ public struct Labels: Hashable, Sendable {
         self.names = names
         self.values = values
     }
+
+    fileprivate var isEmpty: Bool { names.isEmpty && values.count == 0 }
 
     fileprivate func check() throws(DataFrameError) {
         let keys = values.column.keys

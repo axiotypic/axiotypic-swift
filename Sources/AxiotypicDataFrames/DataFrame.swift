@@ -35,8 +35,11 @@ public struct DataFrame: Hashable, Sendable {
     public var rowCount: Int { columns.first?.count ?? 0 }
 
     /// The first column with this name.
+    ///
+    /// The name must match exactly, as in .NET. Swift takes "é" and "e" with a combining accent to be equal, but they can be
+    /// the names of two columns.
     public subscript(name: String) -> Series? {
-        columns.first { $0.name == name }
+        columns.first { $0.name.map { $0.utf8.elementsEqual(name.utf8) } ?? false }
     }
 }
 
@@ -87,14 +90,16 @@ extension DataFrame: Codable {
 
     /// Writes the data frame in the JSON format of Axiotypic.
     ///
-    /// It throws if there are unsupported columns, which would be lost.
+    /// It throws if there are unsupported columns, which would be lost. The error does not contain the data.
     ///
     /// .NET needs the type before the values, so set the `outputFormatting` of a `JSONEncoder` to `.sortedKeys`.
     /// ``json()`` does that.
     public func encode(to encoder: any Encoder) throws {
         guard unsupportedColumns.isEmpty else {
             let problem = "The data frame has columns that this version could not read."
-            throw EncodingError.invalidValue(self, .init(codingPath: encoder.codingPath, debugDescription: problem))
+            // The error keeps the value that it is given, so it gets the number of columns and not the data frame.
+            throw EncodingError.invalidValue(
+                unsupportedColumns.count, .init(codingPath: encoder.codingPath, debugDescription: problem))
         }
         var container = encoder.container(keyedBy: FieldName.self)
         try container.encodeIfPresent(name, forKey: "name")

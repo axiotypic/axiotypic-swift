@@ -39,14 +39,24 @@ struct DataFrameTests {
     @Test func keepsTheColumnsItKnowsIfOneHasANewType() throws {
         let json = #"""
             {"col":[
-              {"name":"a","vec":{"d":"int32","l":1,"v":[1]}},
+              {"name":"a","vec":{"d":"int32","l":1,"v":[4242]}},
               {"name":"b","vec":{"d":"int128","l":1,"v":[1]}}
             ]}
             """#
         let frame = try DataFrame(json: Data(json.utf8))
         #expect(frame.columns.map(\.name) == ["a"])
         #expect(frame.unsupportedColumns.map(\.type) == ["int128"])
-        #expect(throws: EncodingError.self) { try frame.json() }
+        let error = #expect(throws: EncodingError.self) { try frame.json() }
+        #expect(!String(describing: error).contains("4242"))
+    }
+
+    @Test func findsAColumnByItsExactName() throws {
+        let frame = try DataFrame(
+            columns: [Series(name: "\u{e9}", values: .int8([1])), Series(name: "e\u{301}", values: .bool([true]))]
+        )
+        #expect(frame["\u{e9}"]?.values == .int8([1]))
+        #expect(frame["e\u{301}"]?.values == .bool([true]))
+        #expect(try DataFrame(json: frame.json())["e\u{301}"]?.values == .bool([true]))
     }
 
     @Test(arguments: [
@@ -58,6 +68,16 @@ struct DataFrameTests {
         let error = #expect(throws: DecodingError.self) { try DataFrame(json: Data(json.utf8)) }
         let text = String(describing: error)
         #expect(!text.contains("private") && !text.contains("4242"))
+    }
+
+    @Test(arguments: [#"{"private":"4242"}"#, #"{"private":4242.5}"#, #"{"private":{"private":4242}}"#])
+    func keepsLabelsOutOfErrors(_ labels: String) {
+        let json = #"{"vec":{"d":"int32","v":[1]},"lbl":{"d":"int32","l":1,"v":\#(labels)}}"#
+        let error = #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(Series.self, from: Data(json.utf8))
+        }
+        let text = String(describing: error)
+        #expect(text.contains("lbl") && !text.contains("private") && !text.contains("4242"))
     }
 
     @Test func refusesColumnsOfDifferentLengths() {
@@ -97,6 +117,20 @@ struct SeriesTests {
         #expect(throws: DataFrameError.self) {
             try Series(values: values, labels: Labels(["A", "A"], for: .string(["a", "b"])))
         }
+        #expect(throws: DataFrameError.self) { try Series(values: values, labels: Labels(["A"], for: .string([]))) }
+        #expect(throws: DataFrameError.self) { try Series(values: values, labels: Labels([], for: .string(["a"]))) }
+    }
+
+    @Test func takesAnEmptySetOfLabelsToBeNone() throws {
+        #expect(try Series(values: .int8([1]), labels: Labels([], for: .int8([]))).labels == nil)
+    }
+
+    @Test func refusesLabelsThatJSONWouldMerge() {
+        let labels = Labels(["\u{e9}", "e\u{301}"], for: .int8([1, 2]))
+        #expect(throws: DataFrameError.self) { try Series(values: .int8([1]), labels: labels) }
+        let json =
+            "{\"vec\":{\"d\":\"int8\",\"v\":[1]},\"lbl\":{\"d\":\"int8\",\"l\":2,\"v\":{\"\u{e9}\":1,\"e\u{301}\":2}}}"
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(Series.self, from: Data(json.utf8)) }
     }
 
     @Test func keepsTextThatSwiftTakesToBeEqual() throws {

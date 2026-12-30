@@ -59,10 +59,16 @@ struct CellSource {
     let isObject: Bool
 
     func read<C: Cell>(_: C.Type) throws -> [C.Value?] {
-        let cells =
-            isObject
-            ? try container.decode([String: C].self, forKey: "v").sorted { $0.key < $1.key }.map(\.value)
-            : try container.decode([C].self, forKey: "v")
+        let cells: [C]
+        if isObject {
+            // The original error has the label in its path, and a label can be personal.
+            guard let labeled = try? container.decode([String: C].self, forKey: "v") else {
+                throw container.invalid("The value of a label is not valid for the type.", forKey: "v")
+            }
+            cells = labeled.sorted { $0.key < $1.key }.map(\.value)
+        } else {
+            cells = try container.decode([C].self, forKey: "v")
+        }
         return cells.map { cell in cell.value.flatMap { allowsMissing && C.key($0) == nil ? nil : $0 } }
     }
 }

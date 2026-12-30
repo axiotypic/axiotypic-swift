@@ -29,7 +29,8 @@ because that would lose the column.
 
 ## Errors
 
-A `DecodingError` says where the problem is and what is wrong. It never contains the value, which can be personal.
+A `DecodingError` says where the problem is and what is wrong. It never contains a value or a label, which can be
+personal. An `EncodingError` does not contain the data frame.
 
 ## Differences from .NET
 
@@ -39,6 +40,8 @@ Swift accepts, rejects and writes what .NET does, except for these cases. None c
 - `Decodable` does not show repeated properties, or the order of properties. Swift accepts both, and .NET rejects them.
 - A `Decimal` does not keep trailing zeros. Swift reads 12.50 and writes 12.5.
 - Labels are read in alphabetical order.
+- `JSONEncoder` and `JSONDecoder` take "é" and "e" with a combining accent to be one property. Swift rejects a set of
+  labels that has both, and .NET accepts it. Columns and values can have both.
 - `JSONDecoder` drops a fraction that is too small for a `Double`. In a column of whole numbers, Swift reads
   1.00000000000000001 as 1, and .NET rejects it.
 - `JSONDecoder` rejects a number with an exponent that is out of range, such as 1e-400. .NET reads it as zero.
