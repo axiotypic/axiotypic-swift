@@ -73,8 +73,9 @@ private struct Part {
         let container = try series.nestedContainer(keyedBy: FieldName.self, forKey: key)
         try container.check(allowing: names)
 
-        guard let (type, allowsMissing) = DataType.parse(try container.decode(String.self, forKey: "d")) else {
-            throw container.invalid("The type is not supported.", forKey: "d")
+        let typeName = try container.decode(String.self, forKey: "d")
+        guard let (type, allowsMissing) = DataType.parse(typeName) else {
+            throw container.invalid("The type \(typeName) is not supported.", forKey: "d")
         }
         if let vector, vector.values.type != type || vector.allowsMissing != allowsMissing {
             throw container.invalid("The type must be that of the series.", forKey: "d")

@@ -43,20 +43,6 @@ struct DataFrameTests {
         #expect(try copy.json() == frame.json())
     }
 
-    @Test func keepsTheColumnsItKnowsIfOneHasANewType() throws {
-        let json = #"""
-            {"col":[
-              {"name":"a","vec":{"d":"int32","l":1,"v":[4242]}},
-              {"name":"b","vec":{"d":"int128","l":1,"v":[1]}}
-            ]}
-            """#
-        let frame = try DataFrame(json: Data(json.utf8))
-        #expect(frame.columns.map(\.name) == ["a"])
-        #expect(frame.unsupportedColumns.map(\.type) == ["int128"])
-        let error = #expect(throws: EncodingError.self) { try frame.json() }
-        #expect(!String(describing: error).contains("4242"))
-    }
-
     @Test func findsAColumnByItsExactName() throws {
         let frame = try DataFrame(
             columns: [Series(name: "\u{e9}", values: .int8([1])), Series(name: "e\u{301}", values: .bool([true]))]
@@ -91,6 +77,66 @@ struct DataFrameTests {
         #expect(throws: DataFrameError.self) {
             try DataFrame(columns: [Series(values: .bool([true])), Series(values: .bool([]))])
         }
+    }
+}
+
+struct UnknownTypeTests {
+    private static let json = #"""
+        {"name":"f","col":[
+          {"name":"a","vec":{"d":"int32","l":1,"v":[4242]}},
+          {"name":"b","cat":{"d":"int128","v":[1]},"lbl":null,"vec":{"d":"Int128","l":1,"v":[1]}},
+          {"vec":{"d":"na_uuid","v":[null]}}
+        ]}
+        """#
+
+    @Test func refusesTheFrameAndNamesTheType() throws {
+        let error = #expect(throws: DecodingError.self) { try DataFrame(json: Data(Self.json.utf8)) }
+        let text = String(describing: error)
+        #expect(text.contains("Int128") && !text.contains("4242"))
+    }
+
+    @Test func leavesOutTheColumnsIfAsked() throws {
+        let frame = try PartialDataFrame(json: Data(Self.json.utf8)).frame
+        #expect(frame.name == "f")
+        #expect(frame.columns == [try Series(name: "a", values: .int32([4242]))])
+        #expect(frame.unsupportedColumns.map(\.name) == ["b", nil])
+        #expect(frame.unsupportedColumns.map(\.type) == ["Int128", "na_uuid"])
+    }
+
+    @Test func refusesToWriteAFrameThatLacksColumns() throws {
+        let partial = try PartialDataFrame(json: Data(Self.json.utf8))
+        for write in [{ try partial.frame.json() }, { try JSONEncoder().encode(partial) }] {
+            let error = #expect(throws: EncodingError.self) { try write() }
+            #expect(!String(describing: error).contains("4242"))
+        }
+    }
+
+    @Test func canBeAPropertyOfAnotherType() throws {
+        struct Report: Codable, Hashable { let frame: PartialDataFrame }
+        let read = try JSONDecoder().decode(Report.self, from: Data(#"{"frame":\#(Self.json)}"#.utf8))
+        #expect(read.frame.frame.unsupportedColumns.count == 2)
+
+        let whole = Report(frame: PartialDataFrame(try DataFrame(columns: [Series(values: .bool([true]))])))
+        #expect(try JSONDecoder().decode(Report.self, from: JSONEncoder().encode(whole)) == whole)
+    }
+
+    @Test(arguments: [
+        #"{"vec":{"d":"new","v":[1]},"other":1}"#, #"{"vec":{"d":"new","v":[1],"other":1}}"#,
+        #"{"vec":{"d":"new","v":[1],"ord":true}}"#, #"{"vec":{"d":"new"}}"#, #"{"vec":{"d":"new","v":{"a":1}}}"#,
+        #"{"vec":{"d":"new","l":2,"v":[1]}}"#, #"{"vec":{"d":"new","v":[[4242]]}}"#,
+        #"{"vec":{"d":"new","v":[{"a":4242}]}}"#, #"{"vec":{"d":"new","v":[1,2]}}"#,
+        #"{"name":1,"vec":{"d":"new","v":[1]}}"#,
+        #"{"cat":{"d":"int32","v":[1]},"vec":{"d":"new","v":[1]}}"#,
+        #"{"cat":{"d":"new","ord":1,"v":[1]},"vec":{"d":"new","v":[1]}}"#,
+        #"{"cat":{"d":"new","v":[1]},"vec":{"d":"int32","v":[1]}}"#,
+        #"{"lbl":{"d":"new","v":{"A":1}},"vec":{"d":"new","v":[1]}}"#,
+        #"{"lbl":{"d":"new","l":1,"v":{"4242":[1]}},"vec":{"d":"new","v":[1]}}"#,
+        #"{"lbl":{"d":"new","l":1,"ord":true,"v":{"A":1}},"vec":{"d":"new","v":[1]}}"#,
+    ])
+    func stillRefusesOtherProblems(_ column: String) {
+        let json = #"{"col":[{"vec":{"d":"int32","v":[1]}},\#(column)]}"#
+        let error = #expect(throws: DecodingError.self) { try PartialDataFrame(json: Data(json.utf8)) }
+        #expect(!String(describing: error).contains("4242"))
     }
 }
 
