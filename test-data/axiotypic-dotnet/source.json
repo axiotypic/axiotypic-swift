@@ -1,6 +1,6 @@
 {
   "repository": "axiotypic/axiotypic-dotnet",
-  "commit": "fca57c5ba3d962765a202beccdcd3695320452cafcfb2bd5de119150b00cf3ea",
+  "commit": "1ecbd2f3606badc8bae7ff0d55c7e466c71657a970e8a3e552765a7ddf23958c",
   "files": [
     "numerics/test/Axiotypic.DataFrames.Tests/Serialization/Fixtures/json-cases.json",
     "numerics/test/Axiotypic.DataFrames.Tests/Serialization/Fixtures/na-decimal.json",

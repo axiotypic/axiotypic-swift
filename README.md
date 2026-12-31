@@ -19,7 +19,7 @@ to a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/axiotypic/axiotypic-swift", .upToNextMinor(from: "0.1.0"))
+    .package(url: "https://github.com/axiotypic/axiotypic-swift", .upToNextMinor(from: "0.2.0"))
 ],
 targets: [
     .target(
@@ -29,7 +29,7 @@ targets: [
 ]
 ```
 
-Use `.upToNextMinor`, or **Up to Next Minor Version** in Xcode, because a release such as 0.2.0 can break your code.
+Use `.upToNextMinor`, or **Up to Next Minor Version** in Xcode, because a release such as 0.3.0 can break your code.
 
 All libraries share one version. Only the latest release is supported.
 
