@@ -113,8 +113,8 @@ struct HalfCell: Cell {
     init(from decoder: any Decoder) throws {
         value = try decoder.numberCell(
             named: ["nan": .nan, "na": .nan, "infinity": .infinity, "-infinity": -.infinity]
-        ) {
-            let value = Self.rounded(try $0.decode(Double.self))
+        ) { container in
+            let value = Self.rounded(try container.decode(Double.self), decimal: try? container.decode(Decimal.self))
             return value.isFinite ? value : nil
         }
     }
@@ -126,10 +126,21 @@ struct HalfCell: Cell {
     static func double(_ value: Float) -> Double? { value.isNaN ? nil : Double(value) }
 
     /// Rounds to the 11 significant bits and the smallest exponent of a 16-bit number.
-    private static func rounded(_ value: Double) -> Float {
+    ///
+    /// A `Double` is already rounded, so it can be in the middle of two 16-bit numbers when the number in the JSON is not.
+    /// `decimal` has more digits, and decides the direction then.
+    private static func rounded(_ value: Double, decimal: @autoclosure () -> Decimal? = nil) -> Float {
         guard value.isFinite, value != 0 else { return Float(value) }
         let unit = Double(sign: .plus, exponent: max(Int(value.exponent) - 10, -24), significand: 1)
-        let rounded = (value / unit).rounded(.toNearestOrEven) * unit
+        let units = value / unit
+        var rule = FloatingPointRoundingRule.toNearestOrEven
+        if abs(units - units.rounded(.towardZero)) == 0.5, let decimal = decimal() {
+            // The middle is a multiple of 2 to the power -25, which is 5 to the power 25 with 25 decimal places.
+            let step = Decimal(sign: .plus, exponent: -25, significand: 298_023_223_876_953_125)
+            let middle = Decimal(Int64(value * 0x1p25)) * step
+            if decimal != middle { rule = decimal > middle ? .up : .down }
+        }
+        let rounded = units.rounded(rule) * unit
         return abs(rounded) > 65504 ? (value < 0 ? -.infinity : .infinity) : Float(rounded)
     }
 }
