@@ -1,6 +1,9 @@
 public import Foundation
 
 /// A table of named columns.
+///
+/// A data frame that contains `NaN` is not equal to a copy that you write as JSON and read again, because `NaN` never
+/// equals itself. To compare such frames, compare the JSON from ``json()``.
 public struct DataFrame: Hashable, Sendable {
     /// The name of the table, if it has one.
     public let name: String?

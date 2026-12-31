@@ -36,6 +36,13 @@ struct DataFrameTests {
         #expect(json == #"{"col":[{"vec":{"d":"float64","l":4,"v":[1,-0,"NaN","Infinity"]}}]}"#)
     }
 
+    @Test func isNotEqualToACopyIfItContainsNaN() throws {
+        let frame = try DataFrame(columns: [Series(values: .float64([1, .nan]))])
+        let copy = try DataFrame(json: frame.json())
+        #expect(copy != frame)
+        #expect(try copy.json() == frame.json())
+    }
+
     @Test func keepsTheColumnsItKnowsIfOneHasANewType() throws {
         let json = #"""
             {"col":[
