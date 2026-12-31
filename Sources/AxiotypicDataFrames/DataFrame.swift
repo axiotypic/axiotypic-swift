@@ -9,9 +9,9 @@ public struct DataFrame: Hashable, Sendable {
     public let name: String?
     /// The columns, in order.
     public let columns: [Series]
-    /// The columns in the JSON whose type this version does not know.
+    /// The columns that were left out, because this version does not know their type.
     ///
-    /// The other columns can still be used.
+    /// Only a ``PartialDataFrame`` can leave out columns. A data frame that lacks some can't be written.
     public let unsupportedColumns: [UnsupportedColumn]
 
     /// Creates a data frame.
@@ -21,7 +21,7 @@ public struct DataFrame: Hashable, Sendable {
         try self.init(name: name, columns: columns, unsupportedColumns: [])
     }
 
-    private init(
+    init(
         name: String?,
         columns: [Series],
         unsupportedColumns: [UnsupportedColumn]
@@ -46,7 +46,7 @@ public struct DataFrame: Hashable, Sendable {
     }
 }
 
-/// A column that could not be read, because this version does not know its type.
+/// A column that was left out of a data frame, because this version does not know its type.
 public struct UnsupportedColumn: Hashable, Sendable {
     /// The name of the column, if it has one.
     public let name: String?
@@ -56,6 +56,9 @@ public struct UnsupportedColumn: Hashable, Sendable {
 
 extension DataFrame {
     /// Reads a data frame from JSON.
+    ///
+    /// It throws if this version does not know the type of a column. To leave out such columns, use
+    /// ``PartialDataFrame``.
     public init(json: Data) throws {
         self = try JSONDecoder().decode(Self.self, from: json)
     }
@@ -71,21 +74,14 @@ extension DataFrame {
 extension DataFrame: Codable {
     /// Reads a data frame from the JSON format of Axiotypic.
     ///
-    /// The errors do not contain values, which can be personal.
+    /// It throws if this version does not know the type of a column. To leave out such columns, use
+    /// ``PartialDataFrame``. The errors do not contain values, which can be personal.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(allowing: ["name", "col"])
-        var columns: [Series] = []
-        var unsupportedColumns: [UnsupportedColumn] = []
-        for column in container.contains("col") ? try container.decode([Column].self, forKey: "col") : [] {
-            switch column {
-            case .series(let series): columns.append(series)
-            case .unsupported(let column): unsupportedColumns.append(column)
-            }
-        }
-
+        let columns = container.contains("col") ? try container.decode([Series].self, forKey: "col") : []
         let name = try container.decodeIfPresent(String.self, forKey: "name")
         do throws(DataFrameError) {
-            try self.init(name: name, columns: columns, unsupportedColumns: unsupportedColumns)
+            try self.init(name: name, columns: columns)
         } catch {
             throw decoder.invalid(error)
         }
@@ -93,7 +89,7 @@ extension DataFrame: Codable {
 
     /// Writes the data frame in the JSON format of Axiotypic.
     ///
-    /// It throws if there are unsupported columns, which would be lost. The error does not contain the data.
+    /// It throws if columns were left out, which would be lost. The error does not contain the data.
     ///
     /// .NET needs the type before the values, so set the `outputFormatting` of a `JSONEncoder` to `.sortedKeys`.
     /// ``json()`` does that.
@@ -107,22 +103,5 @@ extension DataFrame: Codable {
         var container = encoder.container(keyedBy: FieldName.self)
         try container.encodeIfPresent(name, forKey: "name")
         try container.encode(columns, forKey: "col")
-    }
-
-    private enum Column: Decodable {
-        case series(Series)
-        case unsupported(UnsupportedColumn)
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: FieldName.self)
-            let vector = try container.nestedContainer(keyedBy: FieldName.self, forKey: "vec")
-            let type = try vector.decode(String.self, forKey: "d")
-            if DataType.parse(type) == nil {
-                let name = try container.decodeIfPresent(String.self, forKey: "name")
-                self = .unsupported(UnsupportedColumn(name: name, type: type))
-            } else {
-                self = .series(try Series(from: decoder))
-            }
-        }
     }
 }

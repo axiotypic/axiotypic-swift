@@ -38,28 +38,41 @@ typeOverrides:
 The name on the left is the one under `components/schemas`. The generator can't replace a schema that has no name there.
 Add `AxiotypicDataFrames` to the dependencies of the target that has the client.
 
-The client reads a frame as `DataFrame(json:)` does, with any columns of an unknown type in `unsupportedColumns`. It also
-sorts the properties of a frame that it sends, as .NET needs.
+The client reads a frame as `DataFrame(json:)` does. It also sorts the properties of a frame that it sends, as .NET needs.
+To leave out columns of an unknown type, write `AxiotypicDataFrames.PartialDataFrame` instead.
 
 If the client can't send a frame, the text of its `ClientError` contains the request, with the values. They can be
 personal, so log the `localizedDescription` instead.
 
 ## Columns of a new type
 
-A later version of the format can add a type. A frame that has a column of an unknown type can still be read. The column
-goes to `unsupportedColumns`, with its name and type, and the other columns work as usual. Such a frame can't be written,
-because that would lose the column.
+A later version of the format can add a type. `DataFrame` refuses a frame that has a column of an unknown type, so that
+a column can't disappear from an analysis without anyone noticing.
+
+An app that people update rarely may prefer to show the other columns. Ask for that with ``PartialDataFrame``, and tell
+people what is missing:
+
+```swift
+let frame = try PartialDataFrame(json: data).frame
+for column in frame.unsupportedColumns {
+    print(column.name ?? "", column.type)  // such as "score int128"
+}
+```
+
+A frame that lacks columns can't be written, because they would be lost. Any other problem is still an error.
+`PartialDataFrame` is `Codable`, so it can also be a property of your own types.
 
 ## Errors
 
-A `DecodingError` says where the problem is and what is wrong. It never contains a value or a label, which can be
-personal. An `EncodingError` does not contain the data frame.
+A `DecodingError` says where the problem is and what is wrong, with the name of a type that is unknown. It never contains
+a value or a label, which can be personal. An `EncodingError` does not contain the data frame.
 
 ## Differences from .NET
 
 The [shared test data](https://github.com/axiotypic/axiotypic-swift/tree/main/test-data/axiotypic-dotnet) checks that
 Swift accepts, rejects and writes what .NET does, except for these cases. None changes a value that .NET wrote.
 
+- .NET has no counterpart of `PartialDataFrame`.
 - `Decodable` does not show repeated properties, or the order of properties. Swift accepts both, and .NET rejects them.
 - A `Decimal` does not keep trailing zeros. Swift reads 12.50 and writes 12.5.
 - Labels are read in alphabetical order.

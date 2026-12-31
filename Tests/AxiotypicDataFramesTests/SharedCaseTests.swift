@@ -43,6 +43,14 @@ struct SharedCaseTests {
         reject(shared, as: DataFrame.self)
     }
 
+    @Test func readsTheSameAsAPartialDataFrame() {
+        let series = SharedCases.all.series.map { #"{"col":[\#($0.json)]}"# }
+        for json in SharedCases.all.frames.map(\.json) + series {
+            let whole = try? rewrite(json, as: DataFrame.self)
+            #expect(whole == (try? rewrite(json, as: PartialDataFrame.self)), "\(json)")
+        }
+    }
+
     @Test(arguments: [
         "records-analysis-frame.json", "records-analysis-numeric-edge-cases.json", "records-analysis-ordinal.json",
     ])
