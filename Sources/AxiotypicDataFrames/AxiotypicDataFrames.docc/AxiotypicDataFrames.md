@@ -21,6 +21,29 @@ print(frame["learned"]?.values.doubles)  // any numeric type, as Double
 `outputFormatting` of the encoder to `.sortedKeys`. .NET needs the type of a column before its values, and a `JSONEncoder`
 otherwise writes properties in any order. `json()` does this for you.
 
+## Use a generated API client
+
+A client from [swift-openapi-generator](https://github.com/apple/swift-openapi-generator) can return `DataFrame` in place
+of the type that it generates. If the API description calls the schema `DataFrame`, add this to
+`openapi-generator-config.yaml`:
+
+```yaml
+additionalImports:
+  - AxiotypicDataFrames
+typeOverrides:
+  schemas:
+    DataFrame: AxiotypicDataFrames.DataFrame
+```
+
+The name on the left is the one under `components/schemas`. The generator can't replace a schema that has no name there.
+Add `AxiotypicDataFrames` to the dependencies of the target that has the client.
+
+The client reads a frame as `DataFrame(json:)` does, with any columns of an unknown type in `unsupportedColumns`. It also
+sorts the properties of a frame that it sends, as .NET needs.
+
+If the client can't send a frame, the text of its `ClientError` contains the request, with the values. They can be
+personal, so log the `localizedDescription` instead.
+
 ## Columns of a new type
 
 A later version of the format can add a type. A frame that has a column of an unknown type can still be read. The column
