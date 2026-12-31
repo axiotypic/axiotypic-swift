@@ -160,6 +160,21 @@ struct SeriesTests {
         #expect(series.values == .float64([nil, nil, .infinity, -.infinity, 100, 1.5]))
     }
 
+    /// A `Double` can't hold the last digits of these numbers, which decide the direction.
+    @Test(
+        arguments: [
+            ("1.000488281250000001", 1.0009766), ("1.00048828125", 1), ("1.000488281249999999", 1),
+            ("1.001464843750000001", 1.0019531), ("1.00146484375", 1.0019531), ("1.001464843749999999", 1.0009766),
+            ("-1.000488281250000001", -1.0009766), ("-1.001464843749999999", -1.0009766),
+            // The middle of 0 and the smallest number, and of the largest number and the first that is too large.
+            ("2.98023223876953125000001e-8", 5.9604645e-8), ("2.98023223876953125e-8", 0),
+            ("65519.9999999999999999", 65504),
+        ] as [(String, Float)])
+    func roundsAFloat16Once(_ number: String, _ expected: Float) throws {
+        let json = #"{"vec":{"d":"float16","v":[\#(number)]}}"#
+        #expect(try JSONDecoder().decode(Series.self, from: Data(json.utf8)).values == .float16([expected]))
+    }
+
     @Test func readsTheLargestWholeNumbersInOtherSpellings() throws {
         func read(_ type: String, _ number: String) throws -> SeriesValues {
             let json = #"{"vec":{"d":"\#(type)","v":[\#(number)]}}"#
