@@ -38,7 +38,16 @@ struct NoncentralTIntegral: Sendable {
         Peak(self, x, power: 0).integral(center: center, factor: 1)
     }
 
-    func probability(_ x: Double, upper: Bool, weight: Double = 1) -> Double {
+    // Scale before summing so that individual terms can be smaller than the
+    // least positive Double. Only round back to probability units at the end.
+    private static let probabilityWeight = 0x1p200
+
+    func probability(_ x: Double, upper: Bool) -> Double {
+        scaledProbability(x, upper: upper) / Self.probabilityWeight
+    }
+
+    private func scaledProbability(_ x: Double, upper: Bool) -> Double {
+        let weight = Self.probabilityWeight
         // Integrate the smaller tail. If the first choice is large, compute the other
         // one directly so that subtraction never has to recover a small probability.
         var useUpper = x >= shift
@@ -230,13 +239,13 @@ extension NoncentralTIntegral {
     // Solve for a positive statistic using Newton's method on log(probability)
     // against log(x). Keep bounds in case a step leaves the positive interval.
     func solve(_ probability: Double, upper: Bool, start: Double) -> Double {
-        let weight = probability < 1e-280 ? 0x1p200 : 1.0
+        let weight = Self.probabilityWeight
         let target = probability * weight
         var low = Double.leastNormalMagnitude
         var high = Double.greatestFiniteMagnitude
         var x = max(start, 0.001)
         while true {
-            let tail = self.probability(x, upper: upper, weight: weight)
+            let tail = scaledProbability(x, upper: upper)
             if tail == target { return x }
             if (tail < target) == upper { high = x } else { low = x }
 

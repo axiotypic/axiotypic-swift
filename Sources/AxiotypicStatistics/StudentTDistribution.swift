@@ -193,7 +193,7 @@ public struct StudentTDistribution: Sendable {
 
     // Γ((ν + 1)/2) / (√(πν) Γ(ν/2)). At large ν use the difference of Stirling corrections
     // so we never subtract two large, nearly equal log gamma values.
-    private static func standardPeak(_ degrees: Double) -> Double {
+    static func standardPeak(_ degrees: Double) -> Double {
         let half = degrees / 2
         if half < 12 { return tgamma(half + 0.5) / (sqrt(.pi * degrees) * tgamma(half)) }
         let correction = GammaFunction.stirlingError(half + 0.5) - GammaFunction.stirlingError(half)

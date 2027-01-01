@@ -90,6 +90,10 @@ public struct NoncentralStudentTDistribution: Sendable {
         if x.isNaN { return .nan }
         if x.isInfinite { return (x < 0) == upper ? 1 : 0 }
         if x == 0 { return NormalDistribution.upperTail(upper ? -noncentrality : noncentrality) }
+        if let offset = nearCenter(x, inverse: false) {
+            let z = offset - noncentrality
+            return NormalDistribution.upperTail(upper ? z : -z)
+        }
         if x < 0 { return integral.mirror.probability(-x, upper: !upper) }
         return integral.probability(x, upper: upper)
     }
@@ -99,16 +103,31 @@ public struct NoncentralStudentTDistribution: Sendable {
         guard (0...1).contains(p) else { throw .invalidProbability }
         // Reflect the statistic and shift together to solve for the smaller tail.
         let tail = min(p, 1 - p)
-        let reflected = upper == (p > 0.5)
+        let reflected = p == 0.5 ? noncentrality < 0 : upper == (p > 0.5)
         if tail == 0 { return reflected ? -.infinity : .infinity }
         let distribution = reflected ? integral.mirror : integral
         let start = try NormalDistribution.standard.upperQuantile(tail) + distribution.shift
         if start == 0 { return 0 }
+        if let x = nearCenter(reflected ? -start : start, inverse: true) { return x }
         let value =
             start > 0
             ? distribution.solve(tail, upper: true, start: start)
             : -distribution.mirror.solve(tail, upper: false, start: -start)
         return reflected ? -value : value
+    }
+
+    // Near the median, different x can give the same rounded probability of 1/2.
+    // Instead solve Φ(z - δ) = E[Φ(xS - δ)] directly for z or x. The cubic terms
+    // use E[S] = c, E[S²] = 1 and E[S³] = c(1 + 1/ν). Bound both δ and
+    // x √(1 + 1/ν) by 1e-4 so the omitted fourth-order relative terms are small.
+    private func nearCenter(_ value: Double, inverse: Bool) -> Double? {
+        guard abs(value) <= 1e-4, abs(noncentrality) <= 1e-4 else { return nil }
+        let c = StudentTDistribution.standardPeak(degreesOfFreedom) * NormalDistribution.sqrtTwoPi
+        let x = inverse ? value / c : value
+        let ratio = 1 + 1 / degreesOfFreedom
+        guard x * x * ratio <= 1e-8 else { return nil }
+        let change = noncentrality * x * (1 - c * c) / (2 * c) - x * x * (ratio - c * c) / 6
+        return inverse ? x * (1 - change) : x * c * (1 + change)
     }
 
     // The planner averages the estimate Z + δ. Count estimates as zero when

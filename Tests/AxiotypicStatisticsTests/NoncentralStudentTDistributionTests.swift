@@ -103,6 +103,42 @@ struct NoncentralStudentTDistributionTests {
         }
     }
 
+    @Test func smallestProbabilitySurvivesIntegration() throws {
+        let p = Double.leastNonzeroMagnitude
+        let right = try NoncentralStudentTDistribution(degreesOfFreedom: 2, noncentrality: -20)
+        let left = try NoncentralStudentTDistribution(degreesOfFreedom: 2, noncentrality: 20)
+        // For ν = 2, S² is exponential with mean 1. At large x the upper tail is
+        // E[max(Z - 20, 0)²] / x² to double precision. The moment is 401 Φ(-20) - 20 φ(20).
+        let x = 1.659064309297522e116
+        #expect(abs(try right.upperQuantile(p) / x - 1) < 1e-13)
+        #expect(right.upperProbability(x) == p)
+        #expect(left.cumulativeProbability(-x) == p)
+    }
+
+    @Test func quantilesNearTheMedianForTinyShifts() throws {
+        for shift in [-1e-20, 1e-20, 1e-10] {
+            let statistic = try NoncentralStudentTDistribution(degreesOfFreedom: 1, noncentrality: shift)
+            #expect(try statistic.quantile(0.5) == statistic.upperQuantile(0.5))
+            // At one degree of freedom the density at zero is φ(δ) √(2/π).
+            // The terms beyond the linear ones are negligible at these shifts.
+            let median = shift * sqrt(Double.pi / 2)
+            for p in [(0.5).nextDown, 0.5, (0.5).nextUp] {
+                let distance = (p - 0.5) * .pi
+                let low = try statistic.quantile(p)
+                let high = try statistic.upperQuantile(p)
+                #expect(abs(low / (median + distance) - 1) < 1e-14)
+                #expect(abs(high / (median - distance) - 1) < 1e-14)
+                #expect(statistic.cumulativeProbability(low) == p)
+                #expect(statistic.upperProbability(high) == p)
+            }
+        }
+
+        // At the minimum degrees of freedom the cubic term matters. Integrating
+        // Φ(xS - δ) against the density of S at 52 decimal digits gives this median.
+        let wide = try NoncentralStudentTDistribution(degreesOfFreedom: 0.01, noncentrality: 1e-6)
+        #expect(abs(try wide.quantile(0.5) / 8.034014879677957e-6 - 1) < 1e-14)
+    }
+
     @Test func quantilesOnEitherSideOfZero() throws {
         let statistic = try NoncentralStudentTDistribution(degreesOfFreedom: 7, noncentrality: 2)
         let below = NormalDistribution.standard.cumulativeProbability(-2)
