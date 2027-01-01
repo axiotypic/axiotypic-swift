@@ -1,0 +1,152 @@
+// Adapted from StudyDesigner.Core. Copyright (c) Indelvi Limited. MIT license.
+
+import AxiotypicCausal
+import Foundation
+
+enum GraphProblem: String, Error {
+    case notAGraph, unsupportedVersion, tooLarge, tooManyVariables, noVariables
+    case duplicateName, emptyName, longName, controlCharacter, unknownVariable
+    case effectOutOfRange, repeatedArrow, selfArrow, loop, causeIsOutcome, cannotAdjust
+    case dagittySyntax, twoHeadedArrow, unknownArrow
+}
+
+struct GraphVariable: Equatable, Identifiable, Sendable {
+    let id: Int
+    var name: String
+    var isMeasured: Bool = true
+    var x: Double
+    var y: Double
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.name.utf8.elementsEqual(rhs.name.utf8)
+            && lhs.isMeasured == rhs.isMeasured && lhs.x == rhs.x && lhs.y == rhs.y
+    }
+
+    mutating func move(x: Double, y: Double) {
+        self.x = x.isNaN ? 0.5 : min(1, max(0, x))
+        self.y = y.isNaN ? 0.5 : min(1, max(0, y))
+    }
+}
+
+struct GraphArrow: Equatable, Sendable {
+    let from: Int
+    let to: Int
+    var effect: Double
+}
+
+// Stable integer identifiers keep the question and arrows independent of names and array indices.
+struct StudyGraph: Equatable, Sendable {
+    static let mostVariables = 15
+    static let initialEffect = 0.2
+    let variables: [GraphVariable]
+    let arrows: [GraphArrow]
+
+    init(variables: [GraphVariable], arrows: [GraphArrow]) throws {
+        guard variables.count <= Self.mostVariables else { throw GraphProblem.tooManyVariables }
+        var variables = variables
+        var identifiers: Set<Int> = []
+        var names: Set<[UInt32]> = []
+        for i in variables.indices {
+            var variable = variables[i]
+            guard identifiers.insert(variable.id).inserted else { throw GraphProblem.duplicateName }
+            let name = variable.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { throw GraphProblem.emptyName }
+            guard name.utf16.count <= 40 else { throw GraphProblem.longName }
+            guard !name.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
+                throw GraphProblem.controlCharacter
+            }
+            guard names.insert(Self.nameKey(name)).inserted else { throw GraphProblem.duplicateName }
+            variable.name = name
+            variable.move(x: variable.x, y: variable.y)
+            variables[i] = variable
+        }
+        for arrow in arrows {
+            guard arrow.from != arrow.to else { throw GraphProblem.selfArrow }
+            guard abs(arrow.effect) <= 2 else { throw GraphProblem.effectOutOfRange }
+        }
+        self.variables = variables
+        self.arrows = arrows
+        do {
+            _ = try dag()
+        } catch CausalGraphError.cycle {
+            throw GraphProblem.loop
+        } catch CausalGraphError.duplicateArrow {
+            throw GraphProblem.repeatedArrow
+        } catch CausalGraphError.unknownEndpoint {
+            throw GraphProblem.unknownVariable
+        }
+    }
+
+    // Like OrdinalIgnoreCase, compare one scalar at a time. Do not compose accents or expand
+    // one character into several. Names in file references are matched exactly before trimming.
+    private static func nameKey(_ name: String) -> [UInt32] {
+        name.unicodeScalars.map { scalar in
+            let upper = scalar.properties.uppercaseMapping.unicodeScalars
+            if upper.count == 1, let mapped = upper.first, !(mapped.isASCII && !scalar.isASCII) {
+                return mapped.value
+            }
+            return scalar.value
+        }
+    }
+
+    func variable(_ id: Int) -> GraphVariable? { variables.first { $0.id == id } }
+
+    func arrow(from: Int, to: Int) -> GraphArrow? { arrows.first { $0.from == from && $0.to == to } }
+
+    func dag() throws -> CausalGraph {
+        try CausalGraph(
+            variables: variables.map { CausalVariable(String($0.id), isLatent: !$0.isMeasured) },
+            arrows: arrows.map { CausalArrow(String($0.from), String($0.to)) })
+    }
+
+    // Start at the center, then maximize the distance to the nearest variable on a 9 by 9 grid.
+    func newVariable() throws -> GraphVariable {
+        guard variables.count < Self.mostVariables else { throw GraphProblem.tooManyVariables }
+        let used = Set(variables.map { Self.nameKey($0.name) })
+        var name = "New variable"
+        var suffix = 2
+        while used.contains(Self.nameKey(name)) {
+            name = "New variable \(suffix)"
+            suffix += 1
+        }
+        var next = GraphVariable(id: (variables.map(\.id).max() ?? -1) + 1, name: name, x: 0.5, y: 0.5)
+        var best = -1.0
+        for column in 0...8 {
+            for row in 0...8 {
+                let x = Double(column) / 8
+                let y = Double(row) / 8
+                let distances = variables.map { hypot(1.6 * ($0.x - x), $0.y - y) }
+                if let distance = distances.min(), distance > best {
+                    best = distance
+                    next.move(x: x, y: y)
+                }
+            }
+        }
+        return next
+    }
+
+    // Longest distance from a root puts each variable below every cause. Center shorter
+    // rows. Positions depend on topology and declaration order, never on font metrics.
+    func arranged() throws -> [GraphVariable] {
+        guard variables.count > 1 else { return variables }
+        let graph = try dag()
+        var levels: [String: Int] = [:]
+        for name in graph.topologicalOrder {
+            let parents = try graph.parents(of: name)
+            levels[name] = (parents.compactMap { levels[$0] }.max() ?? -1) + 1
+        }
+        var result = variables
+        let rows = Dictionary(grouping: result.indices) { levels[String(result[$0].id), default: 0] }
+        let height = rows.keys.max() ?? 0
+        let width = rows.values.map(\.count).max() ?? 1
+        for (level, indices) in rows {
+            for (offset, index) in indices.enumerated() {
+                let column = Double(offset) + Double(width - indices.count) / 2
+                result[index].move(
+                    x: width == 1 ? 0.5 : column / Double(width - 1),
+                    y: height == 0 ? 0.5 : Double(level) / Double(height))
+            }
+        }
+        return result
+    }
+}

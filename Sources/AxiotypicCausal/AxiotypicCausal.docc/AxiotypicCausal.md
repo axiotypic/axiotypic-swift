@@ -80,6 +80,22 @@ Both list searches require a nonnegative limit. Check `isComplete` before treati
 A zero limit still tells you whether the search omitted any results. Cancel the calling Swift task to
 stop a search. Cancellation throws `CancellationError`.
 
+## Read a DAGitty graph
+
+``DAGitty/read(_:)`` reads directed arrows, variable roles and positions from one `dag` block.
+It expands grouped endpoints and chains. For example, the following text gives Grade two outgoing arrows.
+
+```swift
+let file = try DAGitty.read("dag { Grade -> {Tutoring Score} Tutoring -> Score }")
+for arrow in file.arrows {
+    print(file.variables[arrow.from].name, "→", file.variables[arrow.to].name)
+}
+```
+
+An arrow refers to the indices of its endpoints in the variable list. This keeps the two variables
+distinct even if their names look the same but use different Unicode encodings. A ``DAGittyError``
+gives a line and column, both starting at one. The column counts UTF-16 code units.
+
 ## Topics
 
 ### Graphs and paths
@@ -89,6 +105,8 @@ stop a search. Cancellation throws `CancellationError`.
 - ``CausalVariable``
 - ``CausalArrow``
 - ``CausalPath``
+- ``DAGitty``
+- ``DAGittyError``
 
 ### Adjustment
 
