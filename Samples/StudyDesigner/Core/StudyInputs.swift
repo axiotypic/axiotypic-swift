@@ -1,0 +1,127 @@
+// Adapted from StudyDesigner.Core. Copyright (c) Indelvi Limited. MIT license.
+
+import AxiotypicStatistics
+import Foundation
+
+enum StudyDesign: String, CaseIterable, Sendable {
+    case twoGroups, paired, oneGroup
+
+    var name: String {
+        switch self {
+        case .twoGroups: "Two independent groups"
+        case .paired: "Paired measurements"
+        case .oneGroup: "One group"
+        }
+    }
+
+    var unit: String {
+        switch self {
+        case .twoGroups: "people per group"
+        case .paired: "pairs"
+        case .oneGroup: "people"
+        }
+    }
+
+    var spreadLabel: String { self == .paired ? "SD of differences" : "SD of scores" }
+
+    var testDesign: PlannedTTest.Design {
+        switch self {
+        case .twoGroups: .twoSample
+        case .paired: .paired
+        case .oneGroup: .oneSample
+        }
+    }
+}
+
+enum StudyClaim: String, CaseIterable, Sendable {
+    case gainOnly, gainOrLoss
+    var name: String { self == .gainOnly ? "Gain only" : "Gain or loss" }
+}
+
+// Keep incomplete edits as text. An empty field must never become zero or reuse its last valid value.
+struct StudyInputs: Equatable, Sendable {
+    enum Field: CaseIterable, Sendable {
+        case gain, spread, gainSpread, level, size, target
+    }
+
+    var design = StudyDesign.twoGroups
+    var claim = StudyClaim.gainOnly
+    var gain = ""
+    var spread = "10"
+    var uncertain = true
+    var gainSpread = "3"
+    var level = "0.025"
+    var size = "64"
+    var target = "80"
+
+    private func number(_ text: String) -> Double? {
+        var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if Locale.current.decimalSeparator == "," { value = value.replacingOccurrences(of: ",", with: ".") }
+        return Double(value)
+    }
+
+    func problem(_ field: Field) -> String? {
+        switch field {
+        case .gain, .spread, .gainSpread:
+            if field == .gain && gain.isEmpty { return "Enter the gain you expect." }
+            if field == .gainSpread && !uncertain { return nil }
+            let text = field == .gain ? gain : field == .spread ? spread : gainSpread
+            guard let amount = number(text), (0.001...100_000).contains(amount) else {
+                return "Enter 0.001 to 100,000 points."
+            }
+        case .level:
+            guard let value = number(level), (1e-6..<0.5).contains(value) else {
+                return "Enter a level from 0.000001 to less than 0.5."
+            }
+        case .size:
+            guard let value = number(size), (2...100_000).contains(value), value.rounded() == value else {
+                return "Enter a whole number from 2 to 100,000."
+            }
+        case .target:
+            guard let value = number(target), value > 0, value <= 99.9 else {
+                return "Enter a percentage above 0 and up to 99.9."
+            }
+            if let level = number(level), value / 100 <= level {
+                return "The target must exceed the significance level."
+            }
+        }
+        return nil
+    }
+
+    var request: PlanRequest? {
+        guard Field.allCases.allSatisfy({ problem($0) == nil }),
+            let gain = number(gain), let spread = number(spread), let size = number(size),
+            let level = number(level), let target = number(target)
+        else { return nil }
+        let assumptions = Assumptions(
+            design: design, claim: claim, gain: gain, spread: spread,
+            gainSpread: uncertain ? number(gainSpread) : nil, level: level)
+        return PlanRequest(assumptions: assumptions, size: Int(size), targetPercent: target)
+    }
+}
+
+struct Assumptions: Equatable, Sendable {
+    let design: StudyDesign
+    let claim: StudyClaim
+    let gain: Double
+    let spread: Double
+    let gainSpread: Double?
+    let level: Double
+
+    var twoSided: Bool { claim == .gainOrLoss }
+    var gainLevel: Double { twoSided ? level / 2 : level }
+
+    func test(spreadFactor: Double = 1) throws -> PlannedTTest {
+        try PlannedTTest(
+            design.testDesign, standardDeviation: spread * spreadFactor,
+            alternative: twoSided ? .twoSided : .greater, level: level)
+    }
+}
+
+struct PlanRequest: Equatable, Sendable {
+    let assumptions: Assumptions
+    let size: Int
+    let targetPercent: Double
+    var target: Double { targetPercent / 100 }
+    static let limit = 1_000_000
+}

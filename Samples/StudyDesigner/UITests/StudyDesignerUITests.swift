@@ -1,0 +1,104 @@
+import XCTest
+
+@MainActor
+final class StudyDesignerUITests: XCTestCase {
+    func testEnterGainAndInspectCode() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textFields["gain"]
+        let code = app.buttons["showCode"]
+        let report = app.descendants(matching: .any).matching(identifier: "copyReport").firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertEqual(field.label, "Expected gain")
+        XCTAssertTrue(report.exists)
+        XCTAssertFalse(report.isEnabled)
+        XCTAssertFalse(code.isEnabled)
+        #if os(macOS)
+            field.click()
+        #else
+            field.tap()
+        #endif
+        field.typeText("5")
+        #if os(macOS)
+            field.typeKey(.tab, modifierFlags: [])
+        #else
+            if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
+        #endif
+        XCTAssertTrue(code.wait(for: \.isEnabled, toEqual: true, timeout: 60))
+        XCTAssertTrue(report.isEnabled)
+        let window = app.windows.firstMatch
+        capture(window, name: "Study plan")
+        let audits: XCUIAccessibilityAuditType = [.sufficientElementDescription, .elementDetection]
+        #if os(macOS)
+            // AppKit exposes a disabled group the size of the whole window.
+            // Audit its contents, including the scroll areas and their labels.
+            let frame = window.frame
+            try app.performAccessibilityAudit(for: audits) { issue in
+                guard let element = issue.element else { return false }
+                return issue.auditType == .sufficientElementDescription && element.elementType == .group
+                    && !element.isEnabled && element.frame == frame
+            }
+            let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+                .withOffset(CGVector(dx: -3, dy: -3))
+            let width = window.frame.width
+            let delta = width >= 860 ? 640 - width : 960 - width
+            corner.click(forDuration: 0.2, thenDragTo: corner.withOffset(CGVector(dx: delta, dy: 0)))
+            XCTAssertNotEqual(width, window.frame.width)
+            capture(window, name: "Resized plan")
+            XCTAssertTrue(field.exists)
+            code.click()
+        #else
+            try app.performAccessibilityAudit(for: audits)
+            app.swipeUp()
+            capture(window, name: "Results")
+            XCUIDevice.shared.orientation = .landscapeLeft
+            defer { XCUIDevice.shared.orientation = .portrait }
+            XCTAssertTrue(code.isHittable)
+            capture(window, name: "Landscape plan")
+            code.tap()
+        #endif
+        XCTAssertTrue(app.buttons["Copy code"].waitForExistence(timeout: 5))
+    }
+
+    #if compiler(>=6.4)
+        func testVoiceOverReadsGain() async throws {
+            guard #available(iOS 27, macOS 27, *) else {
+                throw XCTSkip("VoiceOver automation requires iOS 27 or macOS 27.")
+            }
+            let voice = XCUIDevice.shared.voiceOverService
+            let enabled = voice.isEnabled
+            defer { if !enabled && voice.isEnabled { try? voice.disable() } }
+            if !enabled {
+                do {
+                    try voice.enable()
+                } catch {
+                    throw XCTSkip("VoiceOver could not start on this destination. \(error.localizedDescription)")
+                }
+            }
+            let app = XCUIApplication()
+            app.launch()
+            let field = app.textFields["gain"]
+            XCTAssertTrue(field.waitForExistence(timeout: 10))
+            #if os(macOS)
+                field.click()
+            #else
+                field.tap()
+            #endif
+            // Focus changes before VoiceOver finishes preparing the announcement.
+            for _ in 0..<20 {
+                if let speech = try? voice.currentSpeech(), speech.utterance.contains("Expected gain") { return }
+                try await Task.sleep(for: .milliseconds(150))
+            }
+            let last = try voice.currentSpeech()
+            XCTFail("Expected gain field announcement missing. Heard \(last.utterance)")
+        }
+    #endif
+
+    private func capture(_ window: XCUIElement, name: String) {
+        let shot = XCTAttachment(screenshot: window.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

@@ -67,6 +67,9 @@ the study needs 148 per group for an 80% chance of detecting a real gain. Both c
 at the 2.5% level. See the
 [planning example](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md#choose-a-study-size).
 
+Run [Study Designer](Samples/StudyDesigner) on a Mac, iPhone or iPad to try other designs, compare sizes and
+copy the results as a report or Swift code.
+
 ## What the libraries need
 
 - iOS 26 or macOS 26, or later
