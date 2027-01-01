@@ -89,7 +89,7 @@ struct CausalInputs: Equatable, Sendable {
         case .addVariable:
             variables.append(try graph.newVariable())
         case .move(let id, let x, let y):
-            variables[try variable(id)].move(x: x, y: y)
+            return try replacing(graph: graph.moving(id, x: x, y: y), adjusted: adjusted)
         case .rename(let id, let name):
             variables[try variable(id)].name = name
         case .measure(let id, let measured):

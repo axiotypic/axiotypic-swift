@@ -39,7 +39,7 @@ struct StudyGraph: Equatable, Sendable {
     static let mostVariables = 15
     static let initialEffect = 0.2
     static let largestEffect = 2.0
-    let variables: [GraphVariable]
+    private(set) var variables: [GraphVariable]
     let arrows: [GraphArrow]
 
     init(variables: [GraphVariable], arrows: [GraphArrow]) throws {
@@ -100,6 +100,14 @@ struct StudyGraph: Equatable, Sendable {
     func variable(_ id: Int) -> GraphVariable? { variables.first { $0.id == id } }
 
     func arrow(from: Int, to: Int) -> GraphArrow? { arrows.first { $0.from == from && $0.to == to } }
+
+    // Moving a variable cannot change names, roles or arrows. Keep the validated graph during a drag.
+    func moving(_ id: Int, x: Double, y: Double) throws -> Self {
+        guard let index = variables.firstIndex(where: { $0.id == id }) else { throw GraphProblem.unknownVariable }
+        var moved = self
+        moved.variables[index].move(x: x, y: y)
+        return moved
+    }
 
     func dag() throws -> CausalGraph {
         try CausalGraph(
