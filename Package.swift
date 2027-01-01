@@ -19,14 +19,17 @@ let package = Package(
     name: "axiotypic-swift",
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
+        .library(name: "AxiotypicCausal", targets: ["AxiotypicCausal"]),
         .library(name: "AxiotypicDataFrames", targets: ["AxiotypicDataFrames"]),
         .library(name: "AxiotypicStatistics", targets: ["AxiotypicStatistics"]),
         .library(name: "AxiotypicValues", targets: ["AxiotypicValues"]),
     ],
     targets: [
+        .target(name: "AxiotypicCausal", swiftSettings: settings),
         .target(name: "AxiotypicDataFrames", dependencies: ["AxiotypicValues"], swiftSettings: settings),
         .target(name: "AxiotypicStatistics", swiftSettings: settings),
         .target(name: "AxiotypicValues", swiftSettings: settings),
+        .testTarget(name: "AxiotypicCausalTests", dependencies: ["AxiotypicCausal"], swiftSettings: settings),
         .testTarget(
             name: "AxiotypicDataFramesTests",
             dependencies: ["AxiotypicDataFrames", "AxiotypicValues"],
