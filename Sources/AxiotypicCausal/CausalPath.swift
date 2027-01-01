@@ -21,16 +21,21 @@ extension CausalGraph {
     ///
     /// This is d-separation. The graph then predicts conditional independence.
     public func isDSeparated(_ first: String, _ second: String, given: [String] = []) throws -> Bool {
-        try openPath(from: first, to: second, given: given) == nil
+        try openTrail(from: first, to: second, given: given) == nil
     }
 
     /// Finds a shortest open path, or returns nil if the endpoints are d-separated.
+    ///
+    /// If several inputs are equally close to a collider, its route ends at the first such input in `given`.
     public func openPath(from first: String, to second: String, given: [String] = []) throws -> CausalPath? {
+        try openTrail(from: first, to: second, given: given).map { path($0.nodes, toward: $0.toward) }
+    }
+
+    private func openTrail(from first: String, to second: String, given: [String]) throws -> OpenTrail? {
         let (start, end) = try endpoints(first, second)
         let inputs = try conditioning(given, excluding: start, end)
         let toward = try routes(from: inputs, along: links.parents).previous
-        let trail = try links.openTrail(from: start, to: end, toward: toward)
-        return trail.map { path($0, toward: toward) }
+        return try links.openTrail(from: start, to: end, toward: toward)
     }
 
     /// Tests a specific path of two or more distinct variables.
@@ -80,10 +85,27 @@ extension CausalGraph {
     }
 }
 
+// Trace the search only when the caller needs an explanation.
+struct OpenTrail {
+    let endState: Int
+    let previous: [Int]
+    let toward: [Int?]
+
+    var nodes: [Int] {
+        var state = endState
+        var trail = [state / 2]
+        while previous[state] != state {
+            state = previous[state]
+            trail.append(state / 2)
+        }
+        return trail.reversed()
+    }
+}
+
 extension Links {
     // Two states per variable: arriving from a child (even), or from a parent (odd).
     // An arrival from a parent can leave by a parent only at an activated collider.
-    func openTrail(from start: Int, to end: Int, toward: [Int?], allowColliders: Bool = true) throws -> [Int]? {
+    func openTrail(from start: Int, to end: Int, toward: [Int?], allowColliders: Bool = true) throws -> OpenTrail? {
         var previous = [Int](repeating: -1, count: 2 * parents.count)
         var queue = [2 * start]
         previous[2 * start] = 2 * start
@@ -94,13 +116,7 @@ extension Links {
             head += 1
             let node = state / 2
             if node == end {
-                var trail = [end]
-                var current = state
-                while previous[current] != current {
-                    current = previous[current]
-                    trail.append(current / 2)
-                }
-                return trail.reversed()
+                return OpenTrail(endState: state, previous: previous, toward: toward)
             }
 
             let fixed = toward[node] == node

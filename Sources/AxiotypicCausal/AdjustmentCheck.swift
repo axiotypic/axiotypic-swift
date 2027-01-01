@@ -83,7 +83,7 @@ extension TotalEffectQuestion {
     /// The check returns example paths rather than enumerating every possible path.
     public func checkAdjustment(_ variables: [String]) throws -> AdjustmentCheck {
         try Task.checkCancellation()
-        let inputs = try graph.conditioning(variables, excluding: start, end)
+        let inputs = try graph.conditioning(variables, excluding: start, end).sorted()
         let names = graph.names(inputs)
         var findings = diagnostics
         guard isSupported else { return AdjustmentCheck(variables: names, diagnostics: findings) }
@@ -106,14 +106,16 @@ extension TotalEffectQuestion {
         }
 
         let toward = try routes(from: inputs, along: backDoor.parents).previous
-        var open = try backDoor.openTrail(from: start, to: end, toward: toward)
+        func witness(allowColliders: Bool) throws -> (nodes: [Int], path: CausalPath)? {
+            let trail = try backDoor.openTrail(from: start, to: end, toward: toward, allowColliders: allowColliders)
+            guard let nodes = trail?.nodes else { return nil }
+            return (nodes, graph.path(nodes, toward: toward))
+        }
+        var open = try witness(allowColliders: true)
         var collider: CausalPath?
-        if let nodes = open {
-            let path = graph.path(nodes, toward: toward)
-            if !path.colliders.isEmpty {
-                collider = path
-                open = try backDoor.openTrail(from: start, to: end, toward: toward, allowColliders: false)
-            }
+        if let path = open?.path, !path.colliders.isEmpty {
+            collider = path
+            open = try witness(allowColliders: false)
         }
 
         // Removing causal arrows can also hide a collider. Check the original graph for
@@ -128,9 +130,10 @@ extension TotalEffectQuestion {
             }
         }
         if let open {
-            let blockers = open.filter { $0 != start && $0 != end && !graph.variables[$0].isLatent && !forbidden($0) }
-            findings.append(
-                AdjustmentDiagnostic(.openBackDoor, graph.names(blockers), path: graph.path(open, toward: toward)))
+            let blockers = open.nodes.filter {
+                $0 != start && $0 != end && !graph.variables[$0].isLatent && !forbidden($0)
+            }
+            findings.append(AdjustmentDiagnostic(.openBackDoor, graph.names(blockers), path: open.path))
         }
         if let collider {
             let roots = try collider.colliders.map(graph.index)

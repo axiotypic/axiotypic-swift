@@ -107,6 +107,7 @@ struct GraphReferenceTests {
             for inputs in subsets(example.names, excluding: pair.first, pair.second) {
                 let path = try graph.openPath(from: pair.first, to: pair.second, given: inputs)
                 #expect((path == nil) == expected.contains(Set(inputs)), "\(example.name) \(pair) \(inputs)")
+                #expect(try graph.isDSeparated(pair.first, pair.second, given: inputs) == (path == nil))
                 if let path {
                     #expect(try graph.isPathOpen(path.variables, given: inputs))
                     #expect(path.variables.first == pair.first && path.variables.last == pair.second)
