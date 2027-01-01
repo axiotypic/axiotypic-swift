@@ -212,31 +212,36 @@ private final class Reader {
     // A back edge closes a cycle on the current stack. Report the last arrow in the source,
     // which can differ from the last edge visited when the input contains a group.
     private func checkCycles() throws {
-        var edges = [[Int]](repeating: [], count: variables.count)
-        for arrow in arrows { edges[arrow.from].append(arrow.to) }
-        var visited: Set<Int> = []
-        var active: [Int: Int] = [:]
-        for root in variables.indices where visited.insert(root).inserted {
+        var links = Links(count: variables.count)
+        for arrow in arrows {
+            links.children[arrow.from].append(arrow.to)
+            links.parents[arrow.to].append(arrow.from)
+        }
+        // Match .NET's choice of cycle by starting only at nodes left after topological sorting.
+        let sorted = try links.topologicalSort()
+        guard sorted.order.count != variables.count else { return }
+        var remaining = sorted.remaining
+        var active = [Int?](repeating: nil, count: variables.count)
+        for root in variables.indices where remaining[root] != 0 {
             var stack = [(node: root, next: 0)]
             active[root] = 0
             while let (node, next) = stack.last {
                 try Task.checkCancellation()
-                guard next < edges[node].count else {
-                    active[node] = nil
+                guard next < links.children[node].count else {
+                    remaining[node] = 0
                     stack.removeLast()
                     continue
                 }
                 stack[stack.count - 1].next += 1
-                let child = edges[node][next]
+                let child = links.children[node][next]
+                guard remaining[child] != 0 else { continue }
                 if let index = active[child] {
                     let cycle = stack[index...].map(\.node) + [child]
                     let last = zip(cycle, cycle.dropFirst()).compactMap { locations[.init(from: $0, to: $1)] }
                     throw last.reduce(Location(line: 1, column: 1), later).error(.cycle)
                 }
-                if visited.insert(child).inserted {
-                    active[child] = stack.count
-                    stack.append((child, 0))
-                }
+                active[child] = stack.count
+                stack.append((child, 0))
             }
         }
     }

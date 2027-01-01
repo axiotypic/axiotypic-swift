@@ -72,6 +72,18 @@ struct DAGittyTests {
         }
     }
 
+    @Test func locatesTheSameCycleAsDotNet() throws {
+        // R leads to the second cycle. It has no parents, so .NET removes it before tracing the first cycle.
+        let text = "dag {\n R\n A -> B\n B -> A\n R -> X\n X -> Y\n Y -> X\n}"
+        do {
+            _ = try DAGitty.read(text)
+            Issue.record("Accepted a graph with two cycles")
+        } catch let error as DAGittyError {
+            #expect(error.kind == .cycle)
+            #expect(error.line == 4 && error.column == 4)
+        }
+    }
+
     @Test func limitsApplyToExpandedArrowsAndDistinctVariables() throws {
         let names = (0..<10_000).map(String.init)
         let chain = "dag { " + names.joined(separator: " -> ") + " }"

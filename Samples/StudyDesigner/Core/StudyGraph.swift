@@ -49,8 +49,12 @@ struct StudyGraph: Equatable, Sendable {
         for i in variables.indices {
             var variable = variables[i]
             guard identifiers.insert(variable.id).inserted else { throw GraphProblem.duplicateName }
-            let name = variable.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty else { throw GraphProblem.emptyName }
+            // .NET trims Unicode whitespace. Foundation's whitespace set also removes U+200B.
+            let scalars = variable.name.unicodeScalars
+            guard let first = scalars.firstIndex(where: { !$0.properties.isWhitespace }),
+                let last = scalars.lastIndex(where: { !$0.properties.isWhitespace })
+            else { throw GraphProblem.emptyName }
+            let name = String(scalars[first...last])
             guard name.utf16.count <= 40 else { throw GraphProblem.longName }
             guard !name.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
                 throw GraphProblem.controlCharacter
@@ -82,10 +86,13 @@ struct StudyGraph: Equatable, Sendable {
     private static func nameKey(_ name: String) -> [UInt32] {
         name.unicodeScalars.map { scalar in
             let upper = scalar.properties.uppercaseMapping.unicodeScalars
-            if upper.count == 1, let mapped = upper.first, !(mapped.isASCII && !scalar.isASCII) {
-                return mapped.value
+            // For Greek vowels with an iota subscript, the full uppercase spelling expands,
+            // but the titlecase form gives the single capital used by OrdinalIgnoreCase.
+            let mapping = upper.count == 1 ? upper : scalar.properties.titlecaseMapping.unicodeScalars
+            guard mapping.count == 1, let mapped = mapping.first, scalar.isASCII || !mapped.isASCII else {
+                return scalar.value
             }
-            return scalar.value
+            return mapped.value
         }
     }
 

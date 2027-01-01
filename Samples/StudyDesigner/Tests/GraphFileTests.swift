@@ -2,6 +2,28 @@ import Foundation
 import Testing
 
 struct GraphFileTests {
+    @Test func preservesZeroWidthSpaceInNamesAndReferences() throws {
+        // .NET trims ordinary spaces but keeps U+200B as part of the variable name.
+        let name = "\u{200B}Age\u{200B}"
+        let source = "dag { \"  \(name)  \" [e] Y [o] \"  \(name)  \" -> Y }"
+        let inputs = try GraphFile.read(Data(source.utf8)).inputs
+        let saved = try GraphFile.write(inputs)
+        let reopened = try GraphFile.read(saved).inputs
+        let cause = try #require(reopened.cause)
+        let variable = try #require(reopened.graph.variable(cause))
+        #expect(variable.name.utf8.elementsEqual(name.utf8))
+        #expect(reopened.graph.arrows.first?.from == cause)
+    }
+
+    @Test func comparesNamesWithOneToOneCaseMappings() throws {
+        // Greek alpha with a subscript has a single capital form as well as a two-letter uppercase spelling.
+        let text = "dag { \"\u{1F80}\" -> \"\u{1F88}\" }"
+        #expect(throws: GraphFileError(problem: .duplicateName)) { try GraphFile.read(Data(text.utf8)) }
+        // Expanding a single character into two would incorrectly merge these identifiers.
+        let distinct = try GraphFile.read(Data("dag { \"\u{DF}\" -> SS }".utf8))
+        #expect(distinct.inputs.graph.variables.count == 2)
+    }
+
     @Test func incompleteQuestionSurvivesSaving() throws {
         let opened = try GraphFile.read(Data("dag { T [e] T -> Y }".utf8))
         #expect(opened.note?.contains("0.2") == true)
