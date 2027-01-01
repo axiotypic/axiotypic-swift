@@ -25,9 +25,10 @@ enum StudyText {
     }
 
     // Show enough digits to distinguish a nearby ceiling from the target.
-    static func ceiling(_ p: Double, target: Double) -> String {
-        let gap = abs(p - target)
-        guard gap > 0, gap <= 0.0005 else { return percent(p) }
+    static func ceiling(_ p: Double, targetPercent: Double) -> String {
+        let gap = abs(p - targetPercent / 100)
+        if gap == 0 { return entered(targetPercent) + "%" }
+        guard gap <= 0.0005 else { return percent(p) }
         let digits = min(15, max(2, Int(ceil(-log10(gap * 100)))))
         return p.formatted(.percent.locale(locale).precision(.fractionLength(1...digits)))
     }
@@ -48,7 +49,7 @@ extension StudyPlan {
     private typealias Text = StudyText
 
     var targetLabel: String { Text.entered(request.targetPercent) + "%" }
-    var ceilingLabel: String? { successSize.map { Text.ceiling($0.ceiling, target: request.target) } }
+    var ceilingLabel: String? { successSize.map { Text.ceiling($0.ceiling, targetPercent: request.targetPercent) } }
     var sizeLabel: String { Text.count(request.size) + " " + assumptions.design.unit }
     var powerLabel: String { Text.percent(result.power) }
     var successLabel: String? { success.map(Text.percent) }

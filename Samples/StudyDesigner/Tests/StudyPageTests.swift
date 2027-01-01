@@ -65,11 +65,12 @@ struct StudyPageTests {
         #expect(page.successSize?.size == expected.sizeForSuccess?.size)
         #expect(page.sizePoints.map(\.size) == Set(page.sizePoints.map(\.size)).sorted())
         #expect(page.rows.map(\.size) == Set(page.rows.map(\.size)).sorted())
-        if let size = expected.sizeForSuccess?.size, size <= page.sizeCurve.upper {
+        #expect(page.sizePoints.last?.size == page.sizeCurve.upper)
+        if let size = expected.sizeForSuccess?.size {
             let row = try #require(page.rows.first { $0.size == size })
             #expect(row.success == page.successSize?.probability)
         }
-        if let size = expected.sizeForPower.size, size <= page.sizeCurve.upper {
+        if let size = expected.sizeForPower.size {
             let row = try #require(page.rows.first { $0.size == size })
             #expect(row.power == page.powerSize.probability)
         }
