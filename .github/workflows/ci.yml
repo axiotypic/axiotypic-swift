@@ -30,9 +30,14 @@ jobs:
           persist-credentials: false
 
       - run: swift --version
-      - run: swift format lint --strict --recursive Package.swift Sources Tests
+      - run: swift format lint --strict --recursive Package.swift Sources Tests Samples
       - run: swift test
       - run: swift build --configuration release
+      - name: Build Study Designer for Mac
+        run: |
+          xcodebuild build -quiet -configuration Release -scheme StudyDesigner \
+            -project Samples/StudyDesigner/StudyDesigner.xcodeproj -destination 'platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/StudyDesigner" CODE_SIGNING_ALLOWED=NO
 
   ios:
     runs-on: xcode-27
@@ -53,6 +58,12 @@ jobs:
       - name: Build for a device
         run: |
           xcodebuild build -quiet -scheme "$SCHEME" -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/ios"
+
+      - name: Build Study Designer for iPhone and iPad
+        run: |
+          xcodebuild build -quiet -configuration Release -scheme StudyDesigner \
+            -project Samples/StudyDesigner/StudyDesigner.xcodeproj -destination generic/platform=iOS \
+            -derivedDataPath "$RUNNER_TEMP/StudyDesigner" CODE_SIGNING_ALLOWED=NO
 
       - name: Test on an iPhone and an iPad simulator
         id: test

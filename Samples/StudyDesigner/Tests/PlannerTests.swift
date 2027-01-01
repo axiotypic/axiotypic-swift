@@ -1,0 +1,78 @@
+import AxiotypicStatistics
+import Foundation
+import Testing
+
+struct PlannerTests {
+    @Test func firstPlan() async throws {
+        var inputs = StudyInputs()
+        #expect(inputs.gain.isEmpty)
+        #expect(inputs.request == nil)
+        inputs.gain = "5"
+        let request = try #require(inputs.request)
+        let page = try await StudyPlanner().plan(request)
+        #expect(page.powerSize.size == 64)
+        #expect(page.successSize?.size == 148)
+        #expect(page.rows.contains { $0.size == 64 && $0.power == page.result.power })
+        #expect(page.report(.markdown).contains("| 64 | 80.1% | 66.7% |"))
+        #expect(page.report(.html).contains("<tr><td>64</td><td>80.1%</td><td>66.7%</td></tr>"))
+    }
+
+    @Test func incompleteAndInvalidFields() {
+        var inputs = StudyInputs(gain: "5")
+        for (field, path, text) in [
+            (StudyInputs.Field.size, \StudyInputs.size, "3.5"), (.size, \.size, "1"),
+            (.spread, \.spread, "0"), (.gainSpread, \.gainSpread, ""),
+            (.gain, \.gain, "nan"), (.gain, \.gain, "-"), (.level, \.level, "inf"),
+            (.target, \.target, "2.5"), (.target, \.target, "100"),
+        ] {
+            var edited = inputs
+            edited[keyPath: path] = text
+            #expect(edited.problem(field) != nil)
+            #expect(edited.request == nil)
+        }
+        inputs.gainSpread = ""
+        inputs.uncertain = false
+        #expect(inputs.request != nil)
+        #expect(inputs.request?.assumptions.gainSpread == nil)
+    }
+
+    @Test func reuseOnlyWhileRelevantInputsMatch() async throws {
+        let planner = StudyPlanner()
+        var fields = StudyInputs(gain: "5", uncertain: false)
+        let first = try await planner.plan(#require(fields.request))
+        fields.size = "65"
+        let next = try await planner.plan(#require(fields.request))
+        #expect(first.sizeCurve === next.sizeCurve)
+        #expect(first.curves !== next.curves)
+        #expect(next.sizePoints.filter { $0.size == 65 }.count == 1)
+        fields.target = "79"
+        let target = try await planner.plan(#require(fields.request))
+        #expect(next.curves === target.curves)
+        #expect(next.sizeCurve === target.sizeCurve)
+        fields.size = "400"
+        let wider = try await planner.plan(#require(fields.request))
+        #expect(target.sizeCurve !== wider.sizeCurve)
+        fields.spread = "11"
+        let changed = try await planner.plan(#require(fields.request))
+        #expect(wider.sizeCurve !== changed.sizeCurve)
+        #expect(wider.curves !== changed.curves)
+    }
+
+    @MainActor @Test func editsInvalidateCopyAndRejectLateResults() async throws {
+        let session = StudySession()
+        session.inputs = StudyInputs(gain: "5", uncertain: false)
+        let original = session.revision
+        await session.refresh(original)
+        let page = try #require(session.page)
+        session.inputs.gain = "6"
+        #expect(session.page == nil)
+        session.inputs.gain = "5"
+        session.publish(page, revision: original)
+        #expect(session.page == nil)
+        let pending = Task { await session.refresh(session.revision) }
+        pending.cancel()
+        await pending.value
+        #expect(session.page == nil)
+        #expect(session.failure == nil)
+    }
+}

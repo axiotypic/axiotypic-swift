@@ -27,35 +27,57 @@ words:
   - atanh
   - axiotypic
   - brentq
+  - buildables
+  - cfbundle
   - chebyshev
+  - checkmark
   - clenshaw
   - copysign
   - datetimeoffset
   - dlmf
   - docc
+  - dsym
   - endswith
+  - exclamationmark
   - expm
+  - forwardslash
   - frankbuckley
   - hypot
   - indelvi
+  - infoplist
+  - iphoneos
+  - iphonesimulator
   - kronrod
+  - lldb
   - noncentrality
   - nonsending
   - numpy
+  - onone
+  - plusminus
   - quadpack
   - roundoff
   - scipy
+  - sdkroot
   - significand
   - simctl
   - startswith
+  - subheadline
+  - swiftc
   - swiftpm
   - temme
+  - testables
   - tgamma
   - tonumber
   - trefethen
   - udid
+  - uppercased
   - weideman
+  - wholemodule
+  - xcodeproj
   - xcresult
   - xcresulttool
   - xcrun
+  - xctest
+  - xcui
   - xcuserdata
+  - xyaxis

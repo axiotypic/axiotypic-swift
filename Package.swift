@@ -34,6 +34,14 @@ let package = Package(
         ),
         .testTarget(name: "AxiotypicStatisticsTests", dependencies: ["AxiotypicStatistics"], swiftSettings: settings),
         .testTarget(name: "AxiotypicValuesTests", dependencies: ["AxiotypicValues"], swiftSettings: settings),
+        .testTarget(
+            name: "StudyDesignerTests",
+            dependencies: ["AxiotypicStatistics"],
+            path: "Samples/StudyDesigner",
+            exclude: ["App", "UITests", "StudyDesigner.xcodeproj", "README.md"],
+            sources: ["Core", "Tests"],
+            swiftSettings: settings
+        ),
     ],
     swiftLanguageModes: [.v6]
 )
