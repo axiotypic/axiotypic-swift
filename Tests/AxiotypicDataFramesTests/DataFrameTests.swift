@@ -186,6 +186,24 @@ struct SeriesTests {
         #expect(throws: DecodingError.self) { try read("int64", "9223372036854775807.5") }
         #expect(throws: DecodingError.self) { try read("int64", "9223372036854775808.0") }
         #expect(throws: DecodingError.self) { try read("int32", "2147483648.0") }
+        #expect(try read("int32", "0.0000") == .int32([0]))
+        #expect(try read("int64", "-9007199254740993.0") == .int64([-9_007_199_254_740_993]))
+        #expect(try read("int64", "-9.007199254740993e15") == .int64([-9_007_199_254_740_993]))
+        #expect(try read("uint64", "9007199254740993.0") == .uint64([9_007_199_254_740_993]))
+        #expect(throws: DecodingError.self) { try read("uint64", "9007199254740993.5") }
+        #expect(throws: DecodingError.self) { try read("datetime64", "1735689600123.00001") }
+    }
+
+    @Test func readsZeroAtAnyDecimalScale() throws {
+        let json = #"{"vec":{"d":"decimal","v":[0e-50,0e-999999999]}}"#
+        #expect(try JSONDecoder().decode(Series.self, from: Data(json.utf8)).values == .decimal([0, 0]))
+        let tiny = #"{"vec":{"d":"decimal","v":[5e-324]}}"#
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(Series.self, from: Data(tiny.utf8)) }
+    }
+
+    @Test func cannotDetectAFractionBeyondDecimalPrecision() throws {
+        let json = #"{"vec":{"d":"int32","v":[1.00000000000000000000000000000000000000001]}}"#
+        #expect(try JSONDecoder().decode(Series.self, from: Data(json.utf8)).values == .int32([1]))
     }
 
     @Test func refusesCategoriesAndLabelsThatDoNotFit() {
