@@ -30,11 +30,37 @@ Turn off **Uncertain gain** to see the smallest gain that would give the target 
 - Use **Copy report** to copy a Markdown or HTML report. **Show code** gives you Swift to run in a target
   that imports `AxiotypicStatistics`. Editing an input disables both actions until the next result is ready.
 
+## Edit a causal graph in the core
+
+The [graph editor](Core/GraphEditor.swift) and [file reader](Core/GraphFile.swift) run without a window.
+The current SwiftUI screen covers the planner. The graph screen will use these same operations.
+
+```swift
+let text = "dag { Grade [adjusted] Tutoring [e] Score [o] Grade -> {Tutoring Score} Tutoring -> Score }"
+let opened = try GraphFile.read(Data(text.utf8))
+var editor = GraphEditor(opened.inputs)
+try editor.edit(.effect(1, 2, 0.12))
+let saved = try GraphFile.write(editor.inputs)
+```
+
+DAGitty files specify arrows but omit effects. Show `opened.note` to explain why each effect starts
+at 0.2. The editor fits a complete set of coordinates to the page. If any are missing, it arranges
+all variables in rows, with each effect below its causes.
+
+The editor reads and writes version 1 of the .NET app's `study-designer-causal-graph` JSON format.
+An unfinished question can be saved. Check `inputs.problems` before running an analysis. Files can
+contain up to 1,000,000 bytes and 15 variables. A name can have up to 40 UTF-16 code units.
+
+During a drag, display `editor.drawing`. The committed inputs change only when the drag finishes.
+Use `hasSameResults(as:)` to keep the current analysis after a move or a change of layout.
+
 ## Check the sample
 
 Run `swift test --filter StudyDesignerTests` at the root of the checkout. SwiftPM compiles the files in
 [Core](Core) without SwiftUI. The tests read the [shared plans](../../test-data/axiotypic-dotnet/study-designer-plans.json).
 On macOS they also compile and run the Swift examples and compare their output with the results on the page.
+The graph tests check the [shared files](../../test-data/axiotypic-dotnet/study-designer-files.json)
+and the inputs in the [shared analyses](../../test-data/axiotypic-dotnet/study-designer-graphs.json).
 
 Use **Product > Test** in the app scheme on each destination to check input, resizing or rotation,
 accessibility and the code sheet. On Xcode 27 with a version 27 destination, the VoiceOver test checks

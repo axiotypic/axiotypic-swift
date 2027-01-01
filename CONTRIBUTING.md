@@ -54,6 +54,10 @@ repositories test them. To change a case, change it there first. After it merges
 pnpm test-data ../axiotypic-dotnet origin/main
 ```
 
+When cases come from different branches, `source.json` lists the extra files under `pinned`. The script reads those
+files at their recorded commits. Fetch those branches in the .NET clone first. Once the cases share one revision,
+move the paths into `files`, remove the extra pins and run the script again.
+
 ## Add a library
 
 1. Add a target, a test target and a product to `Package.swift`. Start the names with `Axiotypic`.

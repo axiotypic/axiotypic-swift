@@ -39,7 +39,7 @@ let package = Package(
         .testTarget(name: "AxiotypicValuesTests", dependencies: ["AxiotypicValues"], swiftSettings: settings),
         .testTarget(
             name: "StudyDesignerTests",
-            dependencies: ["AxiotypicStatistics"],
+            dependencies: ["AxiotypicCausal", "AxiotypicStatistics"],
             path: "Samples/StudyDesigner",
             exclude: ["App", "UITests", "StudyDesigner.xcodeproj", "README.md"],
             sources: ["Core", "Tests"],

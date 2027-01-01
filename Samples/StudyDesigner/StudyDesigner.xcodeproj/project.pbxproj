@@ -34,6 +34,8 @@
 		A21A00000000000000000041 = {isa = XCLocalSwiftPackageReference; relativePath = "../.."; };
 		A21A00000000000000000042 = {isa = XCSwiftPackageProductDependency; productName = AxiotypicStatistics; };
 		A21A00000000000000000043 = {isa = PBXBuildFile; productRef = A21A00000000000000000042; };
+		A21A00000000000000000044 = {isa = XCSwiftPackageProductDependency; productName = AxiotypicCausal; };
+		A21A00000000000000000045 = {isa = PBXBuildFile; productRef = A21A00000000000000000044; };
 		A21A00000000000000000077 = {isa = PBXTargetDependency; target = A21A00000000000000000010; targetProxy = A21A00000000000000000078; };
 		A21A00000000000000000078 = {isa = PBXContainerItemProxy; containerPortal = A21A00000000000000000001; proxyType = 1; remoteGlobalIDString = A21A00000000000000000010; remoteInfo = StudyDesigner; };
 		A21A00000000000000000010 /* StudyDesigner */ = {
@@ -44,13 +46,13 @@
 			dependencies = ();
 			fileSystemSynchronizedGroups = (A21A00000000000000000031, A21A00000000000000000032);
 			name = StudyDesigner;
-			packageProductDependencies = (A21A00000000000000000042);
+			packageProductDependencies = (A21A00000000000000000044, A21A00000000000000000042);
 			productName = StudyDesigner;
 			productReference = A21A00000000000000000105;
 			productType = "com.apple.product-type.application";
 		};
 		A21A00000000000000000102 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		A21A00000000000000000103 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A21A00000000000000000043); runOnlyForDeploymentPostprocessing = 0; };
+		A21A00000000000000000103 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A21A00000000000000000045, A21A00000000000000000043); runOnlyForDeploymentPostprocessing = 0; };
 		A21A00000000000000000104 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A21A00000000000000000105 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = StudyDesigner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A21A00000000000000000020 /* StudyDesignerUITests */ = {

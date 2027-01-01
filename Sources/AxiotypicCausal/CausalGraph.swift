@@ -92,17 +92,7 @@ public struct CausalGraph: Sendable {
             links.children[from].append(to)
         }
 
-        var incoming = links.parents.map(\.count)
-        var order = variables.indices.filter { incoming[$0] == 0 }
-        var head = 0
-        while head < order.count {
-            try Task.checkCancellation()
-            for child in links.children[order[head]] {
-                incoming[child] -= 1
-                if incoming[child] == 0 { order.append(child) }
-            }
-            head += 1
-        }
+        let order = try links.topologicalSort().order
         guard order.count == variables.count else { throw CausalGraphError.cycle }
         self.variables = variables
         self.arrows = arrows
@@ -172,6 +162,22 @@ struct Links: Sendable {
     init(count: Int) {
         parents = Array(repeating: [], count: count)
         children = parents
+    }
+
+    // Remove roots in declaration order. Only cycles and their descendants retain incoming arrows.
+    func topologicalSort() throws -> (order: [Int], remaining: [Int]) {
+        var incoming = parents.map(\.count)
+        var order = parents.indices.filter { incoming[$0] == 0 }
+        var head = 0
+        while head < order.count {
+            try Task.checkCancellation()
+            for child in children[order[head]] {
+                incoming[child] -= 1
+                if incoming[child] == 0 { order.append(child) }
+            }
+            head += 1
+        }
+        return (order, incoming)
     }
 }
 

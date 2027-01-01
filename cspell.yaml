@@ -33,6 +33,7 @@ words:
   - checkmark
   - clenshaw
   - copysign
+  - dagitty
   - datetimeoffset
   - dlmf
   - docc
@@ -69,6 +70,7 @@ words:
   - temme
   - testables
   - tgamma
+  - titlecase
   - tonumber
   - trefethen
   - udid
