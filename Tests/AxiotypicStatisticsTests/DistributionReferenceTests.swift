@@ -14,18 +14,18 @@ private protocol Distribution {
 extension NormalDistribution: Distribution {}
 extension StudentTDistribution: Distribution {}
 
+struct DistributionPoint: Decodable {
+    let argument, density, logDensity, lower, upper: Double
+}
+
 private struct ReferenceFile: Decodable {
     let distributions: [Reference]
 
     struct Reference: Decodable {
         let name: String
-        let points: [Point]
+        let points: [DistributionPoint]
         let logDensities: [LogDensity]
         let quantiles: [Quantile]
-    }
-
-    struct Point: Decodable {
-        let argument, density, logDensity, lower, upper: Double
     }
 
     struct LogDensity: Decodable {
@@ -42,11 +42,15 @@ private struct ReferenceFile: Decodable {
 struct DistributionReferenceTests {
     private let step = Double.ulpOfOne / 2
 
-    @Test func matchesSharedDistributions() throws {
+    func load<File: Decodable>(_ name: String) throws -> File {
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-        let data = try Data(contentsOf: root.appending(path: "test-data/axiotypic-dotnet/distributions.json"))
-        let file = try JSONDecoder().decode(ReferenceFile.self, from: data)
+        let data = try Data(contentsOf: root.appending(path: "test-data/axiotypic-dotnet/\(name)"))
+        return try JSONDecoder().decode(File.self, from: data)
+    }
+
+    @Test func matchesSharedDistributions() throws {
+        let file: ReferenceFile = try load("distributions.json")
         var checked = 0
         for reference in file.distributions {
             let parts = reference.name.split(separator: " ")
@@ -103,17 +107,16 @@ struct DistributionReferenceTests {
         }
     }
 
-    private func limit(_ p: Double) -> Double {
+    func limit(_ p: Double) -> Double {
         64 + 4 * abs(log(p))
     }
 
-    private func close(_ actual: Double, _ expected: Double, _ steps: Double, _ context: String) {
-        let tolerance = steps * step * abs(expected)
+    func close(_ actual: Double, _ expected: Double, _ steps: Double, _ context: String, scale: Double = 0) {
+        let tolerance = steps * step * (scale + abs(expected))
         #expect(tolerance.isFinite && abs(actual - expected) <= tolerance, "\(context): \(actual) vs \(expected)")
     }
 
     private func checkLogDensity(_ actual: Double, _ expected: Double, _ name: String, _ x: Double) {
-        let tolerance = 32 * step * (1 + abs(expected))
-        #expect(abs(actual - expected) <= tolerance, "\(name) log density at \(x): \(actual) vs \(expected)")
+        close(actual, expected, 32, "\(name) log density at \(x)", scale: 1)
     }
 }

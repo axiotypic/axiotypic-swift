@@ -8,6 +8,8 @@ public enum DistributionError: Error, Equatable {
     case invalidStandardDeviation
     /// The degrees of freedom must be between 0.01 and 1e15, inclusive.
     case invalidDegreesOfFreedom
+    /// The noncentrality must be between -1e15 and 1e15, inclusive.
+    case invalidNoncentrality
     /// The location must be finite.
     case invalidLocation
     /// The scale must be positive and finite.
