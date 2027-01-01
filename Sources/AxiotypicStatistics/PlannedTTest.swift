@@ -90,8 +90,8 @@ public struct PlannedTTest: Sendable {
             exaggeration = statistic.meanAbove(rule.critical) / abs(shift)
         } else {
             wrongSign = (shift < 0 ? above : below) / power
-            var total = above > 0 ? statistic.partialMean(above: rule.critical) : 0
-            if below > 0 { total += try rule.statistic(-shift).partialMean(above: rule.critical) }
+            var total = statistic.partialMean(above: rule.critical, probability: above)
+            if below > 0 { total += try rule.statistic(-shift).partialMean(above: rule.critical, probability: below) }
             exaggeration = total / power / abs(statistic.noncentrality)
         }
         return PlannedTTestResult(
@@ -195,7 +195,7 @@ extension PlannedTTest {
 
         func statistic(_ shift: Double) throws -> NoncentralStudentTDistribution {
             try NoncentralStudentTDistribution(
-                degreesOfFreedom: min(degrees, 1e15),
+                degreesOfFreedom: student.degreesOfFreedom,
                 noncentrality: max(-Self.largestShift, min(shift, Self.largestShift)))
         }
 
@@ -226,37 +226,36 @@ extension PlannedTTest {
 
         func success(effects: NormalDistribution, ceiling: Double) throws -> Double {
             if ceiling == 0 { return 0 }
-            // Integrate in standard deviations of the true effect. Sampling a
-            // fraction of the tail probability can round it to zero. Beyond
-            // 12 standard deviations from the peak of the retained tail the
-            // omitted mass is less than 4e-33 of that tail.
             let mean = test.direction * effects.mean
             let zero = -mean / effects.standardDeviation
-            let lower = max(-12, zero)
-            let upper = max(0, zero) + 12
-
-            // Express the shift in standard errors before sampling any effects.
-            // When the range includes zero effect, measure distances from there
-            // to keep the breakpoints distinct even for a very wide distribution.
-            let origin = lower == zero ? zero : 0
-            let initialShift = lower == zero ? 0 : shift(mean)
             let scale = shift(effects.standardDeviation)
-            // At these limits either every effect on this side is detectable
-            // or the power is constant over the whole interval.
-            if !initialShift.isFinite || !scale.isFinite { return ceiling }
-            if scale == 0 { return try ceiling * tails(statistic(initialShift)).0 }
+            if !scale.isFinite { return ceiling }
 
-            // In a large study the rise in power can be very narrow. Place
-            // boundaries around the critical estimate so the rule samples it.
+            // If zero is at least 12 standard deviations below the mean, the
+            // chance of an effect in the wrong direction is under 2e-33.
+            // The estimate is a sum of independent normal variables. Divide
+            // its mean and the cutoff by the combined standard deviation.
+            if zero <= -12 {
+                let combined = hypot(1, scale)
+                let distribution = try statistic(shift(mean) / combined)
+                // Reuse the fixed-effect expansion near the significance level.
+                if combined == 1 { return tails(distribution).0 }
+                return distribution.upperProbability(critical / combined)
+            }
+            if scale == 0 { return try ceiling * tails(statistic(0)).0 }
+
+            // Integrate from zero effect in units of its standard deviation.
+            // Stop 12 units past the peak of the retained tail. Placing boundaries
+            // around the critical estimate resolves a narrow rise in power.
+            let upper = 12 - min(0, zero)
             let spread = sqrt(1 + 0.5 * critical * critical / degrees)
             let points = [-8.0, -4, -2, 0, 2, 4, 8].map { distance in
-                (critical + distance * spread - initialShift) / scale
+                (critical + distance * spread) / scale
             }
             let weight = 0x1p200
-            let integral = try GaussKronrod.integrate(from: lower - origin, to: upper - origin, breakpoints: points) {
-                t in
-                let power = try statistic(initialShift.addingProduct(t, scale)).upperProbability(critical)
-                return power * NormalDistribution.standardDensity(origin + t, weight: weight)
+            let integral = try GaussKronrod.integrate(from: 0, to: upper, breakpoints: points) { t in
+                let power = try statistic(t * scale).upperProbability(critical)
+                return power * NormalDistribution.standardDensity(zero + t, weight: weight)
             }
             return min(ceiling, integral.value / weight)
         }

@@ -10,7 +10,7 @@ public struct PlannedTTestResult: Sendable {
     public let effect: Double
     /// The standard deviation of the estimate, in measurement units.
     public let standardError: Double
-    /// The degrees of freedom used for the t statistic.
+    /// The study's degrees of freedom before the t distribution's limit of 1e15 applies.
     public let degreesOfFreedom: Double
     /// The critical t value times the planned standard error.
     ///

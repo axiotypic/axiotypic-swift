@@ -118,6 +118,10 @@ When there is no size, `probability` gives the value at the search limit. Invali
 ``PlanningError``. The standard deviation must be positive and finite, the effect finite and the
 significance level at least 1e-12 and below 0.5.
 
+For extreme inputs the planner uses the nearest supported t distribution. It limits the degrees
+of freedom to 1e15 and the noncentrality to the range from -1e15 to 1e15. The result reports the
+study's degrees of freedom before this limit applies.
+
 ## Distribution limits and errors
 
 All inputs and results use `Double`. An invalid distribution parameter throws ``DistributionError``. A probability

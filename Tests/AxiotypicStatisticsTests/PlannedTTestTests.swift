@@ -140,6 +140,36 @@ struct PlannedTTestTests {
         #expect(try up.findSize(target: 0.5, effects: .standard).status == .outOfReach)
     }
 
+    @Test func successWhenNearlyAllEffectsPointTheSameWay() throws {
+        // Orient the estimate toward the intended direction. At size 3 it has
+        // mean 12√3 and variance 4 in units of the standard error.
+        // With two degrees of freedom S² is exponential with mean one. For a
+        // positive estimate W the chance of significance is 1 - exp(-W² / c²).
+        // Integrating this over the normal W gives the expression below. The
+        // chance that either the true effect or W is negative is below 1e-24.
+        let c = try StudentTDistribution(degreesOfFreedom: 2).upperQuantile(0.001)
+        let denominator = c * c + 8
+        let expected = 1 - c / sqrt(denominator) * exp(-432 / denominator)
+        for unit in [Double.leastNonzeroMagnitude, 1, 1e307] {
+            for direction in [PlannedTTest.Alternative.greater, .less, .twoSided] {
+                let level = direction == .twoSided ? 0.002 : 0.001
+                let test = try PlannedTTest(.oneSample, standardDeviation: unit, alternative: direction, level: level)
+                let effects = try NormalDistribution(
+                    mean: (direction == .less ? -12 : 12) * unit, standardDeviation: unit)
+                #expect(abs(try test.probabilityOfSuccess(size: 3, effects: effects) - expected) < 1e-13)
+            }
+        }
+    }
+
+    @Test func tinyPositiveEffectsMeetTheLevelAtTheSmallestSize() throws {
+        let test = try PlannedTTest(.twoSample, standardDeviation: 10, alternative: .greater, level: 0.025)
+        // A negative effect has probability below 3e-89. The increase in power
+        // exceeds that loss, but rounds away when added to the significance level.
+        let gains = try NormalDistribution(mean: 1e-25, standardDeviation: 5e-27)
+        #expect(try test.probabilityOfSuccess(size: 2, effects: gains) == test.level)
+        #expect(try test.findSize(target: test.level, effects: gains, largestSize: 2).size == 2)
+    }
+
     @Test func narrowTransitionInPower() throws {
         let test = try PlannedTTest(.oneSample, standardDeviation: 1, alternative: .greater)
         let effects = try NormalDistribution(mean: 1.285, standardDeviation: 1)

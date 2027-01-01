@@ -131,11 +131,11 @@ public struct NoncentralStudentTDistribution: Sendable {
     }
 
     // The planner averages the estimate Z + δ. Count estimates as zero when
-    // the statistic does not exceed the cutoff. Planning requires ν >= 1.
-    func partialMean(above x: Double) -> Double {
+    // the statistic does not exceed the cutoff. Reuse the probability of
+    // exceeding x from the power calculation. Planning requires ν >= 1.
+    func partialMean(above x: Double, probability: Double) -> Double {
         guard degreesOfFreedom >= 1, x >= 0 else { return .nan }
-        if x.isInfinite { return 0 }
-        let probability = upperProbability(x)
+        if probability == 0 { return 0 }
         if noncentrality < 0 { return probability * meanAbove(x) }
         return noncentrality * probability + integral.normalDensityAverage(x)
     }
