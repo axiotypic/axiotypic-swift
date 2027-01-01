@@ -14,6 +14,10 @@ public struct NormalDistribution: Sendable {
     /// The normal distribution with mean zero and standard deviation one.
     public static let standard = NormalDistribution()
 
+    // Rounded from the exact constants, including the logarithm.
+    static let sqrtTwoPi = 2.5066282746310005
+    static let logSqrtTwoPi = 0.91893853320467274
+
     private init() {
         mean = 0
         standardDeviation = 1
@@ -29,17 +33,21 @@ public struct NormalDistribution: Sendable {
 
     /// Returns the height of the density curve at `x`.
     public func density(_ x: Double) -> Double {
-        let z = standardized(x)
+        Self.standardDensity(standardized(x), weight: 1, divisor: standardDeviation)
+    }
+
+    // Apply the weight before rounding a very small density to zero.
+    static func standardDensity(_ z: Double, weight: Double, divisor: Double = 1) -> Double {
         if abs(z) > 60 { return 0 }
-        let (exponent, correction) = Self.halfSquare(z)
-        return scaledExponential(exponent, factor: correction / 2.5066282746310005, divisor: standardDeviation)
+        let (exponent, correction) = halfSquare(z)
+        return scaledExponential(exponent, factor: weight * correction / Self.sqrtTwoPi, divisor: divisor)
     }
 
     /// Returns the natural logarithm of the density, even when the density rounds to zero.
     public func logDensity(_ x: Double) -> Double {
         let z = standardized(x)
         let halfSquare = abs(z) > 1e154 ? largeHalfSquare(x) : 0.5 * z * z
-        return -halfSquare - log(standardDeviation) - 0.91893853320467274
+        return -halfSquare - log(standardDeviation) - Self.logSqrtTwoPi
     }
 
     /// Returns the probability of a value at or below `x`.
@@ -101,16 +109,20 @@ public struct NormalDistribution: Sendable {
         return (-0.5 * square, 1 - 0.5 * remainder)
     }
 
-    private static func upperTail(_ z: Double) -> Double {
+    // exp(y² / 2) times the standard upper probability for y >= 0.
+    static func scaledTail(_ y: Double) -> Double {
+        series(scaledUpperNormal, at: (y - 5) / (y + 5)) / (y + 5)
+    }
+
+    static func upperTail(_ z: Double, weight: Double = 1) -> Double {
         let y = abs(z)
         // Near the mean, y + 5 and y - 5 can both lose y. Compute the signed area
         // from the mean first. For |z| < 1 it is less than 0.35.
-        if y < 1 { return 0.5 - 0.5 * erf(z / sqrt(2.0)) }
-        if y > 40 { return z < 0 ? 1 : 0 }
+        if y < 1 { return weight * (0.5 - 0.5 * erf(z / sqrt(2.0))) }
+        if y > 44 { return z < 0 ? weight : 0 }
         let (exponent, correction) = halfSquare(y)
-        let scaled = series(scaledUpperNormal, at: (y - 5) / (y + 5)) / (y + 5)
-        let tail = scaledExponential(exponent, factor: correction * scaled, divisor: 1)
-        return z < 0 ? 1 - tail : tail
+        let tail = scaledExponential(exponent, factor: correction * scaledTail(y) * weight, divisor: 1)
+        return z < 0 ? weight - tail : tail
     }
 
     // The inverse for the smaller tail. Each series takes an argument between -1 and 1.

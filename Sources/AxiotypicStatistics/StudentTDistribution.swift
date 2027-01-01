@@ -196,19 +196,8 @@ public struct StudentTDistribution: Sendable {
     private static func standardPeak(_ degrees: Double) -> Double {
         let half = degrees / 2
         if half < 12 { return tgamma(half + 0.5) / (sqrt(.pi * degrees) * tgamma(half)) }
-        let correction = stirlingError(half + 0.5) - stirlingError(half)
-        return exp(correction + half * log1p(0.5 / half) - 0.5) / 2.5066282746310005
-    }
-
-    private static func stirlingError(_ x: Double) -> Double {
-        let square = 1 / (x * x)
-        var series = 1.0 / 156
-        series = 691.0 / 360360 - square * series
-        series = 1.0 / 1188 - square * series
-        series = 1.0 / 1680 - square * series
-        series = 1.0 / 1260 - square * series
-        series = 1.0 / 360 - square * series
-        return (1.0 / 12 - square * series) / x
+        let correction = GammaFunction.stirlingError(half + 0.5) - GammaFunction.stirlingError(half)
+        return exp(correction + half * log1p(0.5 / half) - 0.5) / NormalDistribution.sqrtTwoPi
     }
 }
 

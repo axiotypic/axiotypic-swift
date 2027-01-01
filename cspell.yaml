@@ -24,25 +24,32 @@ overrides:
       # The block copied from axiotypic/standards
       - /<!-- BEGIN [\s\S]*<!-- END /g
 words:
+  - atanh
   - axiotypic
   - chebyshev
   - clenshaw
+  - copysign
   - datetimeoffset
   - dlmf
   - docc
   - endswith
   - expm
   - frankbuckley
+  - hypot
   - indelvi
+  - noncentrality
   - nonsending
   - roundoff
   - significand
   - simctl
   - startswith
   - swiftpm
+  - temme
   - tgamma
   - tonumber
+  - trefethen
   - udid
+  - weideman
   - xcresult
   - xcresulttool
   - xcrun

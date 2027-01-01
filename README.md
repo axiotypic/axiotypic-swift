@@ -7,7 +7,7 @@ calculations.
 | Library | What it does |
 | --- | --- |
 | [`AxiotypicDataFrames`](Sources/AxiotypicDataFrames/AxiotypicDataFrames.docc/AxiotypicDataFrames.md) | Reads and writes the JSON of Axiotypic data frames |
-| [`AxiotypicStatistics`](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md) | Calculates normal and Student's t densities, probabilities and quantiles |
+| [`AxiotypicStatistics`](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md) | Calculates densities, probabilities and quantiles for the normal, Student's t and noncentral t distributions |
 | [`AxiotypicValues`](Sources/AxiotypicValues/AxiotypicValues.docc/AxiotypicValues.md) | Dates and times that keep the precision and offset of the .NET ones |
 
 The libraries have not reached version 1.0.0, so a new release can change an API. The
@@ -40,6 +40,8 @@ All libraries share one version. Only the latest release is supported.
 
 `AxiotypicStatistics` uses `Double`. A normal distribution needs a finite mean and a positive, finite standard deviation.
 Student's t accepts 0.01 to 1e15 degrees of freedom, a finite location and a positive, finite scale.
+The noncentral t distribution accepts the same range of degrees of freedom. Its noncentrality is the true difference
+from the value under test in standard errors, from -1e15 to 1e15 inclusive.
 
 ```swift
 import AxiotypicStatistics
@@ -48,6 +50,9 @@ let scores = try NormalDistribution(mean: 50, standardDeviation: 10)
 let chance = scores.upperProbability(70)      // About 0.02275
 let cutoff = try scores.upperQuantile(0.05)   // About 66.45
 ```
+
+To calculate the chance that a t test detects a given difference, see the
+[power example](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md#calculate-the-power-of-a-t-test).
 
 Invalid parameters and probabilities outside zero to one throw `DistributionError`. A calculation with a NaN input
 returns NaN. At probabilities zero and one, the lower quantile returns negative and positive infinity, respectively.
