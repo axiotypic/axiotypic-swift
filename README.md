@@ -7,6 +7,7 @@ calculations.
 | Library | What it does |
 | --- | --- |
 | [`AxiotypicDataFrames`](Sources/AxiotypicDataFrames/AxiotypicDataFrames.docc/AxiotypicDataFrames.md) | Reads and writes the JSON of Axiotypic data frames |
+| [`AxiotypicStatistics`](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md) | Calculates normal and Student's t densities, probabilities and quantiles |
 | [`AxiotypicValues`](Sources/AxiotypicValues/AxiotypicValues.docc/AxiotypicValues.md) | Dates and times that keep the precision and offset of the .NET ones |
 
 The libraries have not reached version 1.0.0, so a new release can change an API. The
@@ -32,6 +33,25 @@ targets: [
 Use `.upToNextMinor`, or **Up to Next Minor Version** in Xcode, because a release such as 0.3.0 can break your code.
 
 All libraries share one version. Only the latest release is supported.
+
+## Calculate a probability
+
+`AxiotypicStatistics` requires a newer release than the `0.2.0` used in the data frame example above.
+
+`AxiotypicStatistics` uses `Double`. A normal distribution needs a finite mean and a positive, finite standard deviation.
+Student's t accepts 0.01 to 1e15 degrees of freedom, a finite location and a positive, finite scale.
+
+```swift
+import AxiotypicStatistics
+
+let scores = try NormalDistribution(mean: 50, standardDeviation: 10)
+let chance = scores.upperProbability(70)      // About 0.02275
+let cutoff = try scores.upperQuantile(0.05)   // About 66.45
+```
+
+Invalid parameters and probabilities outside zero to one throw `DistributionError`. A calculation with a NaN input
+returns NaN. At probabilities zero and one, the lower quantile returns negative and positive infinity, respectively.
+The upper quantile reverses those endpoints.
 
 ## What the libraries need
 

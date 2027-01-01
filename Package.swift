@@ -20,16 +20,19 @@ let package = Package(
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
         .library(name: "AxiotypicDataFrames", targets: ["AxiotypicDataFrames"]),
+        .library(name: "AxiotypicStatistics", targets: ["AxiotypicStatistics"]),
         .library(name: "AxiotypicValues", targets: ["AxiotypicValues"]),
     ],
     targets: [
         .target(name: "AxiotypicDataFrames", dependencies: ["AxiotypicValues"], swiftSettings: settings),
+        .target(name: "AxiotypicStatistics", swiftSettings: settings),
         .target(name: "AxiotypicValues", swiftSettings: settings),
         .testTarget(
             name: "AxiotypicDataFramesTests",
             dependencies: ["AxiotypicDataFrames", "AxiotypicValues"],
             swiftSettings: settings
         ),
+        .testTarget(name: "AxiotypicStatisticsTests", dependencies: ["AxiotypicStatistics"], swiftSettings: settings),
         .testTarget(name: "AxiotypicValuesTests", dependencies: ["AxiotypicValues"], swiftSettings: settings),
     ],
     swiftLanguageModes: [.v6]

@@ -25,15 +25,21 @@ overrides:
       - /<!-- BEGIN [\s\S]*<!-- END /g
 words:
   - axiotypic
+  - chebyshev
+  - clenshaw
   - datetimeoffset
+  - dlmf
   - docc
   - endswith
   - frankbuckley
+  - indelvi
+  - lentz
   - nonsending
   - significand
   - simctl
   - startswith
   - swiftpm
+  - tgamma
   - tonumber
   - udid
   - xcresult
