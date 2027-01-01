@@ -6,6 +6,7 @@ calculations.
 
 | Library | What it does |
 | --- | --- |
+| [`AxiotypicCausal`](Sources/AxiotypicCausal/AxiotypicCausal.docc/AxiotypicCausal.md) | Checks which variables to hold fixed when estimating a total effect |
 | [`AxiotypicDataFrames`](Sources/AxiotypicDataFrames/AxiotypicDataFrames.docc/AxiotypicDataFrames.md) | Reads and writes the JSON of Axiotypic data frames |
 | [`AxiotypicStatistics`](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md) | Calculates probabilities and quantiles for normal and t distributions, and plans t tests |
 | [`AxiotypicValues`](Sources/AxiotypicValues/AxiotypicValues.docc/AxiotypicValues.md) | Dates and times that keep the precision and offset of the .NET ones |
@@ -33,6 +34,17 @@ targets: [
 Use `.upToNextMinor`, or **Up to Next Minor Version** in Xcode, because a release such as 0.3.0 can break your code.
 
 All libraries share one version. Only the latest release is supported.
+
+## Check a causal graph
+
+Suppose a student's prior grade affects both the choice to take tutoring and the chance of passing an exam.
+To estimate the total effect of tutoring, compare students with the same prior grade. If tutoring changes
+how much students practice, holding practice fixed would remove part of the effect.
+
+`AxiotypicCausal` checks these choices against the arrows you specify. It reports paths that explain a
+failed check and finds alternative sets of measured variables. See the
+[tutoring example](Sources/AxiotypicCausal/AxiotypicCausal.docc/AxiotypicCausal.md).
+This library requires a newer release than the `0.2.0` used in the data frame example above.
 
 ## Calculate a probability
 
