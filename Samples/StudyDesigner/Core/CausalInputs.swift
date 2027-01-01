@@ -2,6 +2,9 @@
 
 // An unfinished question can be edited and saved. Only the analysis needs every field.
 struct CausalInputs: Equatable, Sendable {
+    static let mostPeople = 100_000
+    static let level = 0.025
+
     enum Field: String, Sendable {
         case cause, outcome, people, targetPercent
     }
@@ -40,9 +43,9 @@ struct CausalInputs: Equatable, Sendable {
         if let cause, graph.variable(cause)?.isMeasured != true { fields.append(.cause) }
         if let outcome, graph.variable(outcome)?.isMeasured != true { fields.append(.outcome) }
         let count = people ?? 0
-        if count.rounded() != count || !(20...100_000).contains(count) { fields.append(.people) }
+        if count.rounded() != count || !(20...Double(Self.mostPeople)).contains(count) { fields.append(.people) }
         let target = targetPercent ?? 0
-        if target <= 2.5 || target > 99.9 { fields.append(.targetPercent) }
+        if target / 100 <= Self.level || target > 99.9 { fields.append(.targetPercent) }
         return fields
     }
 
@@ -54,6 +57,12 @@ struct CausalInputs: Equatable, Sendable {
             && graph.variables.elementsEqual(other.graph.variables) {
                 $0.id == $1.id && $0.isMeasured == $1.isMeasured && $0.name.utf8.elementsEqual($1.name.utf8)
             }
+    }
+
+    func replacing(graph: StudyGraph, adjusted: Set<Int>) throws -> Self {
+        try Self(
+            graph: graph, cause: cause, outcome: outcome, adjusted: adjusted,
+            people: people, targetPercent: targetPercent)
     }
 
     func applying(_ edit: GraphEdit) throws -> Self {

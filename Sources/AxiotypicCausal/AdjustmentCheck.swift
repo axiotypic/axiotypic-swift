@@ -149,7 +149,6 @@ extension TotalEffectQuestion {
     private func colliderPaths(given inputs: [Int], findAll: Bool) throws -> (path: CausalPath?, activators: Set<Int>) {
         let links = graph.links
         let toward = try routes(from: inputs, along: links.parents).previous
-        let source = 2 * graph.variables.count
         var witness: CausalPath?
         var active: [Int] = []
         for collider in graph.variables.indices {
@@ -158,20 +157,25 @@ extension TotalEffectQuestion {
                 links.parents[collider].lazy.filter({ toward[$0] != $0 }).prefix(2).count == 2
             else { continue }
 
-            var flow = FlowNetwork(count: source + 1, sink: 2 * collider)
-            flow.connect(source, 2 * start)
-            flow.connect(source, 2 * end)
+            var flow = FlowNetwork(count: 2 * graph.variables.count, sink: 2 * collider)
             for i in graph.variables.indices {
                 try Task.checkCancellation()
                 flow.connect(2 * i, 2 * i + 1)
-                for parent in links.parents[i] where parent != collider && toward[parent] != parent {
+                // Visit parents before children, each in arrow order. Neither endpoint
+                // can be an intermediate variable on the other endpoint's route.
+                for parent in links.parents[i]
+                where parent != start && parent != end && parent != collider && toward[parent] != parent {
                     flow.connect(2 * i + 1, 2 * parent)
-                    // A downward step must lead to the target collider or to an earlier
-                    // turn at an open collider. In both cases the child reaches a fixed input.
-                    if toward[i] != nil { flow.connect(2 * parent + 1, 2 * i) }
+                }
+                // A downward step must lead to the target collider or to an earlier
+                // turn at an open collider. In both cases the child reaches a fixed input.
+                guard toward[i] != i else { continue }
+                for child in links.children[i] where child != start && child != end && toward[child] != nil {
+                    flow.connect(2 * i + 1, 2 * child)
                 }
             }
-            guard try flow.sendUnit(from: source), try flow.sendUnit(from: source) else { continue }
+            // As in .NET, find the treatment route first. The outcome search can reroute it.
+            guard try flow.sendUnit(from: 2 * start), try flow.sendUnit(from: 2 * end) else { continue }
             if witness == nil {
                 let nodes =
                     flow.route(from: start, to: collider) + [collider] + flow.route(from: end, to: collider).reversed()

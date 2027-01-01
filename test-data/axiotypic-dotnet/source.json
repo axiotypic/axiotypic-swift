@@ -11,6 +11,7 @@
     "numerics/test/Axiotypic.DataFrames.Tests/Serialization/Fixtures/records-analysis-ordinal.json",
     "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/distributions.json",
     "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/integration.json",
+    "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/linear_algebra.json",
     "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/noncentral_t.json",
     "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/root_finding.json",
     "samples/StudyDesigner/test/StudyDesigner.Core.Tests/Planning/study-designer-plans.json"

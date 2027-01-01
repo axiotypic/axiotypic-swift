@@ -1,6 +1,35 @@
 import Foundation
 import Testing
 
+// Decode the expected files separately. Missing coordinates ask the app to arrange the graph.
+struct SavedStudy: Codable {
+    let format: String
+    let version: Int
+    var variables: [Variable]
+    let arrows: [Arrow]
+    let adjusted: [String]
+    let cause, outcome: String?
+    let people, targetPercent: Double?
+
+    struct Variable: Codable {
+        let name: String
+        let isMeasured: Bool
+        var x, y: Double?
+    }
+    struct Arrow: Codable {
+        let from, to: String
+        let effect: Double
+    }
+}
+
+func readStudyCases<T: Decodable>(_ name: String) throws -> T {
+    let root = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    let data = try Data(contentsOf: root.appendingPathComponent("test-data/axiotypic-dotnet/\(name).json"))
+    return try JSONDecoder().decode(T.self, from: data)
+}
+
 struct GraphReferenceFileTests {
     private struct Cases: Decodable {
         let valid: [Valid]
@@ -15,7 +44,7 @@ struct GraphReferenceFileTests {
             let problems: [String]
             let paddedTo: Int?
             let isDagitty: Bool?
-            let saved: Saved?
+            let saved: SavedStudy?
         }
         struct Invalid: Decodable {
             let name, text, failure: String
@@ -31,37 +60,8 @@ struct GraphReferenceFileTests {
     private struct Analyses: Decodable {
         let analyses: [Analysis]
         struct Analysis: Decodable {
-            let study: Saved
+            let study: SavedStudy
         }
-    }
-
-    // Decode the expected files separately. Missing coordinates ask the app to arrange the graph.
-    private struct Saved: Codable {
-        let format: String
-        let version: Int
-        var variables: [Variable]
-        let arrows: [Arrow]
-        let adjusted: [String]
-        let cause, outcome: String?
-        let people, targetPercent: Double?
-
-        struct Variable: Codable {
-            let name: String
-            let isMeasured: Bool
-            var x, y: Double?
-        }
-        struct Arrow: Codable {
-            let from, to: String
-            let effect: Double
-        }
-    }
-
-    private func read<T: Decodable>(_ name: String) throws -> T {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        let data = try Data(contentsOf: root.appendingPathComponent("test-data/axiotypic-dotnet/\(name).json"))
-        return try JSONDecoder().decode(T.self, from: data)
     }
 
     private func pad(_ text: String, to length: Int?) -> String {
@@ -70,7 +70,7 @@ struct GraphReferenceFileTests {
     }
 
     @Test func opensAndSavesSharedFiles() throws {
-        let cases: Cases = try read("study-designer-files")
+        let cases: Cases = try readStudyCases("study-designer-files")
         #expect(!cases.valid.isEmpty)
         for item in cases.valid {
             let data = Data(pad(item.text, to: item.paddedTo).utf8)
@@ -82,7 +82,7 @@ struct GraphReferenceFileTests {
             #expect(reopened.inputs == opened.inputs, "\(item.name)")
             #expect(try GraphFile.write(reopened.inputs) == saved)
 
-            var expected = try item.saved ?? JSONDecoder().decode(Saved.self, from: data)
+            var expected = try item.saved ?? JSONDecoder().decode(SavedStudy.self, from: data)
             let graph = opened.inputs.graph
             try #require(expected.variables.count == graph.variables.count)
             for (index, actual) in graph.variables.enumerated() {
@@ -107,7 +107,7 @@ struct GraphReferenceFileTests {
     }
 
     @Test func rejectsSharedFilesForTheExpectedReason() throws {
-        let cases: Cases = try read("study-designer-files")
+        let cases: Cases = try readStudyCases("study-designer-files")
         #expect(!cases.invalid.isEmpty)
         for item in cases.invalid {
             let text = pad(item.text, to: item.paddedTo)
@@ -126,7 +126,7 @@ struct GraphReferenceFileTests {
     }
 
     @Test func studyFilesFromTheSharedAnalyses() throws {
-        let cases: Analyses = try read("study-designer-graphs")
+        let cases: Analyses = try readStudyCases("study-designer-graphs")
         #expect(!cases.analyses.isEmpty)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

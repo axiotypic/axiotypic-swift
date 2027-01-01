@@ -38,6 +38,7 @@ struct GraphArrow: Equatable, Sendable {
 struct StudyGraph: Equatable, Sendable {
     static let mostVariables = 15
     static let initialEffect = 0.2
+    static let largestEffect = 2.0
     let variables: [GraphVariable]
     let arrows: [GraphArrow]
 
@@ -66,7 +67,7 @@ struct StudyGraph: Equatable, Sendable {
         }
         for arrow in arrows {
             guard arrow.from != arrow.to else { throw GraphProblem.selfArrow }
-            guard abs(arrow.effect) <= 2 else { throw GraphProblem.effectOutOfRange }
+            guard abs(arrow.effect) <= Self.largestEffect else { throw GraphProblem.effectOutOfRange }
         }
         self.variables = variables
         self.arrows = arrows
@@ -104,6 +105,12 @@ struct StudyGraph: Equatable, Sendable {
         try CausalGraph(
             variables: variables.map { CausalVariable(String($0.id), isLatent: !$0.isMeasured) },
             arrows: arrows.map { CausalArrow(String($0.from), String($0.to)) })
+    }
+
+    // dag() uses the stable integer IDs as names, even if a variable has been deleted or renamed.
+    static func id(_ name: String) throws -> Int {
+        guard let id = Int(name) else { throw GraphProblem.unknownVariable }
+        return id
     }
 
     // Start at the center, then maximize the distance to the nearest variable on a 9 by 9 grid.
