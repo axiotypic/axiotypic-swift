@@ -57,19 +57,24 @@ struct CellSource {
     let container: KeyedDecodingContainer<FieldName>
     let allowsMissing: Bool
     let isObject: Bool
+    private(set) var labels: [String] = []
 
-    func read<C: Cell>(_: C.Type) throws -> [C.Value?] {
-        let cells: [C]
+    mutating func read<C: Cell>(_: C.Type) throws -> [C.Value?] {
+        func value(of cell: C) -> C.Value? {
+            cell.value.flatMap { allowsMissing && C.key($0) == nil ? nil : $0 }
+        }
+
         if isObject {
             // The original error has the label in its path, and a label can be personal.
             guard let labeled = try? container.decode([String: C].self, forKey: "v") else {
                 throw container.invalid("The value of a label is not valid for the type.", forKey: "v")
             }
-            cells = labeled.sorted { $0.key < $1.key }.map(\.value)
-        } else {
-            cells = try container.decode([C].self, forKey: "v")
+            // A decoder can rename property keys. Keep each label with its value from the same dictionary.
+            let pairs = labeled.sorted { $0.key < $1.key }
+            labels = pairs.map(\.key)
+            return pairs.map { value(of: $0.value) }
         }
-        return cells.map { cell in cell.value.flatMap { allowsMissing && C.key($0) == nil ? nil : $0 } }
+        return try container.decode([C].self, forKey: "v").map(value)
     }
 }
 

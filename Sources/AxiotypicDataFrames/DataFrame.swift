@@ -34,7 +34,7 @@ public struct DataFrame: Hashable, Sendable {
         self.unsupportedColumns = unsupportedColumns
     }
 
-    /// The number of values in each column.
+    /// The number of values in each column, or zero if no columns were read.
     public var rowCount: Int { columns.first?.count ?? 0 }
 
     /// The first column with this name.

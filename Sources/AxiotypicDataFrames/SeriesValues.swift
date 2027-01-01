@@ -3,30 +3,48 @@ public import Foundation
 
 /// The values of a series, in an array of their Swift type.
 ///
-/// A missing value is `nil`.
+/// A missing value is `nil`. In a series that allows missing values, .NET reserves the largest value
+/// of each integer type and the last millisecond of year 9999 in `datetime64`.
 public enum SeriesValues: Hashable, Sendable {
+    /// Double-precision floating-point numbers.
     case float64([Double?])
+    /// Single-precision floating-point numbers.
     case float32([Float?])
     /// Each value is rounded to a 16-bit number where it is written or read.
     ///
     /// Intel Macs have no such type.
     case float16([Float?])
+    /// Signed 64-bit integers.
     case int64([Int64?])
+    /// Unsigned 64-bit integers.
     case uint64([UInt64?])
+    /// Signed 32-bit integers.
     case int32([Int32?])
+    /// Unsigned 32-bit integers.
     case uint32([UInt32?])
+    /// Signed 16-bit integers.
     case int16([Int16?])
+    /// Unsigned 16-bit integers.
     case uint16([UInt16?])
+    /// Signed 8-bit integers.
     case int8([Int8?])
+    /// Unsigned 8-bit integers.
     case uint8([UInt8?])
     /// A `Decimal` does not keep trailing zeros, so 12.50 is written as 12.5.
     case decimal([Decimal?])
+    /// Instants in milliseconds since 1970-01-01 at midnight UTC.
     case datetime64([Timestamp?])
+    /// Dates and times with an optional offset from UTC.
     case datetime([DateTime?])
+    /// Dates and times that each have an offset from UTC.
     case datetimeoffset([DateTime?])
+    /// Calendar dates without a time of day.
     case date([CalendarDate?])
+    /// Boolean values.
     case bool([Bool?])
+    /// Characters that each fit in one UTF-16 code unit.
     case char([Character?])
+    /// Text whose exact spelling matters for categories and labels.
     case string([String?])
 
     /// The number of values, with the missing ones.
@@ -66,7 +84,7 @@ extension SeriesValues {
         }
     }
 
-    init(_ type: DataType, from source: CellSource) throws {
+    init(_ type: DataType, from source: inout CellSource) throws {
         switch type {
         case .float64: self = .float64(try source.read(FloatingCell<Double>.self))
         case .float32: self = .float32(try source.read(FloatingCell<Float>.self))
