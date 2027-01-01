@@ -11,6 +11,10 @@ struct SharedCaseTests {
         // A Decoder does not show repeated properties or the order of properties.
         "a repeated type", "repeated values", "a repeated name", "repeated columns", "the values before the type",
         "labels before their type", "labels before their length",
+        // JSONDecoder reads 1.0 and 1e0 as the whole number 1.
+        "a length with a fraction", "a length with an exponent", "a number of categories with a fraction",
+        "a number of categories with an exponent", "a number of labels with a fraction",
+        "a number of labels with an exponent",
     ]
 
     /// What .NET reads and JSONDecoder rejects, because the exponent is out of range.
@@ -43,9 +47,31 @@ struct SharedCaseTests {
         reject(shared, as: DataFrame.self)
     }
 
+    @Test func leavesOutColumnsOfAnUnknownTypeIfAsked() throws {
+        let cases = SharedCases.all.frames.filter { $0.withoutUnknown != nil }
+        try #require(!cases.isEmpty)
+        for shared in cases {
+            let frame = try PartialDataFrame(json: Data(shared.json.utf8)).frame
+            let expected = try DataFrame(json: Data(#require(shared.withoutUnknown).utf8))
+            #expect(frame.name == expected.name && frame.columns == expected.columns, "\(shared.name)")
+            #expect(!frame.unsupportedColumns.isEmpty, "\(shared.name)")
+        }
+    }
+
+    @Test(arguments: SharedCases.all.limits)
+    func hasTheLimitsOfNET(_ shared: SharedLimit) throws {
+        if shared.rejected == true {
+            #expect(throws: DecodingError.self) { try JSONDecoder().decode(Series.self, from: shared.data) }
+        } else {
+            let series = try JSONDecoder().decode(Series.self, from: shared.data)
+            let counts = [series.count, series.categories?.values.count ?? 0, series.labels?.names.count ?? 0]
+            #expect(counts.max() == shared.count)
+        }
+    }
+
     @Test func readsTheSameAsAPartialDataFrame() {
         let series = SharedCases.all.series.map { #"{"col":[\#($0.json)]}"# }
-        for json in SharedCases.all.frames.map(\.json) + series {
+        for json in SharedCases.all.frames.filter({ $0.withoutUnknown == nil }).map(\.json) + series {
             let whole = try? rewrite(json, as: DataFrame.self)
             #expect(whole == (try? rewrite(json, as: PartialDataFrame.self)), "\(json)")
         }

@@ -80,4 +80,6 @@ Swift accepts, rejects and writes what .NET does, except for these cases. None c
   labels that has both, and .NET accepts it. Columns and values can have both.
 - `JSONDecoder` drops a fraction that is too small for a `Double`. In a column of whole numbers, Swift reads
   1.00000000000000001 as 1, and .NET rejects it.
+- `JSONDecoder` reads 1.0 and 1e0 as the whole number 1. Swift accepts a length that is written like that, and .NET
+  rejects it.
 - `JSONDecoder` rejects a number with an exponent that is out of range, such as 1e-400. .NET reads it as zero.

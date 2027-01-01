@@ -5,6 +5,7 @@ import Testing
 struct SharedCases: Decodable {
     let series: [SharedCase]
     let frames: [SharedCase]
+    let limits: [SharedLimit]
 
     static let all: SharedCases = {
         do {
@@ -21,9 +22,30 @@ struct SharedCase: Decodable, Sendable, CustomTestStringConvertible {
     /// What .NET writes, if that differs from `json`.
     let writes: String?
     let rejected: Bool?
+    /// The frame without its columns of an unknown type, if that is why .NET rejects it.
+    let withoutUnknown: String?
 
     var testDescription: String { name }
     var isAccepted: Bool { rejected != true }
+}
+
+/// A series with very many entries.
+struct SharedLimit: Decodable, Sendable, CustomTestStringConvertible {
+    let name: String
+    /// The series, with `$` in place of the entries.
+    let json: String
+    /// One entry, with `#` in place of its number.
+    let item: String
+    let count: Int
+    let rejected: Bool?
+
+    var testDescription: String { name }
+
+    var data: Data {
+        let parts = item.split(separator: "#", omittingEmptySubsequences: false)
+        let entries = (0..<count).map { parts.joined(separator: String($0)) }
+        return Data(json.replacing("$", with: entries.joined(separator: ",")).utf8)
+    }
 }
 
 func sharedData(_ name: String) throws -> Data {
