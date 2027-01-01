@@ -5,16 +5,19 @@ Read and write the JSON of Axiotypic data frames.
 ## Overview
 
 A ``DataFrame`` is a table of named columns, and each column is a ``Series``. The values are in an array of their own
-Swift type, so a chart can use them without a conversion.
+Swift type, so a chart can use them without a conversion. In this example, `na_int32` allows a missing
+integer. The second row contains `null`, which Swift reads as `nil`.
 
 ```swift
 import AxiotypicDataFrames
+import Foundation
 
+let data = Data(#"{"col":[{"name":"learned","vec":{"d":"na_int32","l":3,"v":[12,null,15]}}]}"#.utf8)
 let frame = try DataFrame(json: data)
 if let learned = frame["learned"], case .int32(let counts) = learned.values {
-    print(counts)  // [12, nil, 15]
+    print(counts == [12, nil, 15])  // true
 }
-print(frame["learned"]?.values.doubles)  // any numeric type, as Double
+let numbers = frame["learned"]?.values.doubles  // Any numeric column as an array of optional Double values.
 ```
 
 `DataFrame` and `Series` are `Codable`, so they can also be properties of your own types. To write them that way, set the
@@ -53,8 +56,8 @@ An app that people update rarely may prefer to show the other columns. Ask for t
 people what is missing:
 
 ```swift
-let frame = try PartialDataFrame(json: data).frame
-for column in frame.unsupportedColumns {
+let partial = try PartialDataFrame(json: data)
+for column in partial.frame.unsupportedColumns {
     print(column.name ?? "", column.type)  // such as "score int128"
 }
 ```

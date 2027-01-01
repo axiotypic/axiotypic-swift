@@ -1,7 +1,8 @@
 # Study Designer
 
-Study Designer uses `AxiotypicStatistics` to plan a t test. It runs on macOS 26, iOS 26 and iPadOS 26 or
-later. It reads the Swift package in this checkout. The app is separate from the library products.
+Study Designer uses `AxiotypicStatistics` to plan a t test. Its core also uses `AxiotypicCausal` to check
+adjustment choices in a causal graph. The app runs on macOS 26, iOS 26 and iPadOS 26 or later. It reads
+the Swift package in this checkout. The app is separate from the library products.
 
 ## Run the sample
 
@@ -22,7 +23,8 @@ Turn off **Uncertain gain** to see the smallest gain that would give the target 
   pairs and the standard deviation of the differences. For two independent groups enter the size of each group.
 - **Gain only** uses a one-sided test. **Gain or loss** splits the significance level between both directions.
   Power counts both directions in that case. Success always requires a true gain and a significant gain.
-- Change the size to compare the chances in the table. The estimates chart uses the planned standard deviation
+- Enter a size from 2 to 100,000. The table includes the selected size and each recommended size, even if
+  the recommendation falls outside the chart. The estimates chart uses the planned standard deviation
   to put the t statistic on a scale of points. The shaded tails show significant results.
   The plausible gains chart shades the share of true gains that the test detects.
 - The size search stops at 1,000,000. A target at or above the share of plausible gains that are positive
@@ -33,9 +35,11 @@ Turn off **Uncertain gain** to see the smallest gain that would give the target 
 ## Edit a causal graph in the core
 
 The [graph editor](Core/GraphEditor.swift) and [file reader](Core/GraphFile.swift) run without a window.
-The current SwiftUI screen covers the planner. The graph screen will use these same operations.
+The SwiftUI screen covers the planner. The examples below run in the sample's core.
 
 ```swift
+import Foundation
+
 let text = "dag { Grade [adjusted] Tutoring [e] Score [o] Grade -> {Tutoring Score} Tutoring -> Score }"
 let opened = try GraphFile.read(Data(text.utf8))
 var editor = GraphEditor(opened.inputs)
@@ -44,8 +48,9 @@ let saved = try GraphFile.write(editor.inputs)
 ```
 
 DAGitty files specify arrows but omit effects. Show `opened.note` to explain why each effect starts
-at 0.2. The editor fits a complete set of coordinates to the page. If any are missing, it arranges
-all variables in rows, with each effect below its causes.
+at 0.2. If a file names several exposures or outcomes, the editor uses the first of each in variable
+order. The editor fits a complete set of coordinates to the page. If any are missing, it arranges all
+variables in rows, with each effect below its causes.
 
 The editor reads and writes version 1 of the .NET app's `study-designer-causal-graph` JSON format.
 An unfinished question can be saved. Check `inputs.problems` before running an analysis. Files can
@@ -68,15 +73,17 @@ if let best = analysis.best, let size = best.peopleNeeded {
 }
 ```
 
-An arrow gives the change in the child, in standard deviations, for a one standard deviation increase
-in its parent. The model adds the effects along all directed paths. Each variable has variance one.
+An arrow gives the change in the child, in standard deviations, when its parent increases by one
+standard deviation and the child's other parents stay fixed. The model multiplies the effects along
+each directed path from cause to outcome, then adds those products. Each variable has variance one.
 If its parents explain more than 99.9% of that variance, the analyst keeps the graph checks and
 withholds the numerical results.
 
-The graph determines whether a choice of adjustment variables gives a valid estimate. Even a biased
-choice can have high power. The analyst reports its regression coefficient and power but gives it no
-recommended size. For a valid choice, the analyst searches up to 100,000 people for the requested
-power in a one-sided t test at 2.5%. Effects of magnitude at most 1e-9 count as zero for this search.
+Under the graph's assumptions, a valid adjustment identifies the total effect. An invalid adjustment
+can have high power to detect a different quantity. The analyst reports its regression coefficient
+and power but gives it no recommended size. For a valid choice with `k` adjustment variables, the
+analyst searches from `k + 4` to 100,000 people for the requested power in a one-sided t test at 2.5%.
+Effects of magnitude at most 1e-9 count as zero for this search.
 
 With up to ten measured variables besides the cause and outcome, the analyst compares every subset.
 Larger graphs include the current choice, no adjustment, each variable alone, up to 50 minimal sets,
