@@ -1,6 +1,6 @@
 # ``AxiotypicStatistics``
 
-Calculate densities, probabilities and quantiles for the normal, Student's t and noncentral t distributions.
+Plan t tests and calculate densities, probabilities and quantiles for normal and t distributions.
 
 ## Overview
 
@@ -71,7 +71,54 @@ At zero noncentrality the results agree with standard Student's t. The noncentra
 before the statistic divides by an estimated standard error. Adding a fixed amount to a central t value
 would give a different distribution.
 
-## Limits and errors
+## Choose a study size
+
+Use ``PlannedTTest`` to plan one group against a fixed value, paired differences, or two independent
+groups of equal size and variance. Size counts observations for one group, pairs for paired differences
+and people **per group** for two groups. For pairs, use the standard deviation of the differences.
+
+Suppose the study above will claim a gain only. Use a one-sided test at 2.5%. At a fixed true gain
+of 5 points, the chance of finding a significant gain is about 80%. Now suppose plausible true gains
+follow a normal distribution with mean 5 and standard deviation 3. The probability of success averages
+the chance of detecting each positive gain over that distribution. A zero or negative gain contributes
+nothing. The resulting probability is about 67%.
+
+```swift
+import AxiotypicStatistics
+
+let test = try PlannedTTest(.twoSample, standardDeviation: 10, alternative: .greater, level: 0.025)
+let planned = try test.result(size: 64, effect: 5)
+let detectable = try test.findEffect(size: 64, target: 0.8)  // About 4.99 points
+let forPower = try test.findSize(target: 0.8, effect: 5)     // 64 per group
+
+let gains = try NormalDistribution(mean: 5, standardDeviation: 3)
+let success = try test.probabilityOfSuccess(size: 64, effects: gains)
+let forSuccess = try test.findSize(target: 0.8, effects: gains)  // 148 per group
+```
+
+For a two-sided test, both tails count for power. Success requires a real gain and a significant
+positive estimate at half the level. For a one-sided test for a decrease, use `.less` and negative
+effects. Success then requires both a real decrease and a significant negative estimate.
+
+The result includes the standard error, degrees of freedom and critical estimate. Among significant
+estimates, `wrongSignRate` gives the fraction with the wrong sign and `exaggeration` gives their mean
+absolute size as a multiple of the true effect's magnitude. Both are NaN at zero effect.
+
+Both searches start at size 2 and include the limit, which defaults to 1,000,000. A power target must
+exceed the test level. A success target must exceed zero. Both must be below one. Check the
+``PlannedSize`` status before using its optional size.
+
+- `found` gives the first size that meets the target.
+- `largestSizeTooSmall` means the target is below the ceiling but the limit falls short.
+- `outOfReach` means no size can achieve the target. For example, only about 95.2% of the plausible
+  gains above are positive. A study can reach 98% power with 130 people per group, but it cannot reach
+  a 98% probability of success.
+
+When there is no size, `probability` gives the value at the search limit. Invalid plans throw
+``PlanningError``. The standard deviation must be positive and finite, the effect finite and the
+significance level at least 1e-12 and below 0.5.
+
+## Distribution limits and errors
 
 All inputs and results use `Double`. An invalid distribution parameter throws ``DistributionError``. A probability
 below zero or above one also throws. After construction, passing NaN to any calculation returns NaN.
@@ -91,6 +138,13 @@ Above one and up to two degrees of freedom, the mean is finite and the variance 
 The noncentral t quantiles can round to zero for distances below the smallest normal `Double`.
 
 ## Topics
+
+### Study planning
+
+- ``PlannedTTest``
+- ``PlannedTTestResult``
+- ``PlannedSize``
+- ``PlanningError``
 
 ### Distributions
 

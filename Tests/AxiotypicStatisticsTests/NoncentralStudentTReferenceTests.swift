@@ -21,7 +21,7 @@ private struct NoncentralTFile: Decodable {
 // Match the error limits and exclusions in .NET NoncentralStudentTReferenceTests.
 extension DistributionReferenceTests {
     @Test func matchesSharedNoncentralT() throws {
-        let file: NoncentralTFile = try load("noncentral_t.json")
+        let file: NoncentralTFile = try loadReference("noncentral_t.json")
         #expect(file.distributions.count == 27)
         for reference in file.distributions {
             let degrees = reference.degreesOfFreedom
