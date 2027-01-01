@@ -1,6 +1,6 @@
 {
   "repository": "axiotypic/axiotypic-dotnet",
-  "commit": "1ecbd2f3606badc8bae7ff0d55c7e466c71657a970e8a3e552765a7ddf23958c",
+  "commit": "9c2c12c01a303cb92f1e1659ce1a9cc34a3c068447135de76267228fb9ed7508",
   "files": [
     "numerics/test/Axiotypic.DataFrames.Tests/Serialization/Fixtures/json-cases.json",
     "numerics/test/Axiotypic.DataFrames.Tests/Serialization/Fixtures/na-decimal.json",
@@ -8,6 +8,9 @@
     "numerics/test/Axiotypic.DataFrames.Tests/Serialization/Fixtures/records-analysis-numeric-edge-cases.json",
     "numerics/test/Axiotypic.DataFrames.Tests/Serialization/Fixtures/records-analysis-ordinal.json",
     "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/distributions.json",
-    "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/noncentral_t.json"
+    "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/integration.json",
+    "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/noncentral_t.json",
+    "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/root_finding.json",
+    "samples/StudyDesigner/test/StudyDesigner.Core.Tests/Planning/study-designer-plans.json"
   ]
 }

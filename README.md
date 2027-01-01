@@ -7,7 +7,7 @@ calculations.
 | Library | What it does |
 | --- | --- |
 | [`AxiotypicDataFrames`](Sources/AxiotypicDataFrames/AxiotypicDataFrames.docc/AxiotypicDataFrames.md) | Reads and writes the JSON of Axiotypic data frames |
-| [`AxiotypicStatistics`](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md) | Calculates densities, probabilities and quantiles for the normal, Student's t and noncentral t distributions |
+| [`AxiotypicStatistics`](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md) | Calculates probabilities and quantiles for normal and t distributions, and plans t tests |
 | [`AxiotypicValues`](Sources/AxiotypicValues/AxiotypicValues.docc/AxiotypicValues.md) | Dates and times that keep the precision and offset of the .NET ones |
 
 The libraries have not reached version 1.0.0, so a new release can change an API. The
@@ -54,9 +54,18 @@ let cutoff = try scores.upperQuantile(0.05)   // About 66.45
 To calculate the chance that a t test detects a given difference, see the
 [power example](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md#calculate-the-power-of-a-t-test).
 
-Invalid parameters and probabilities outside zero to one throw `DistributionError`. A calculation with a NaN input
-returns NaN. At probabilities zero and one, the lower quantile returns negative and positive infinity, respectively.
-The upper quantile reverses those endpoints.
+Invalid distribution parameters and probabilities outside zero to one throw `DistributionError`. A calculation
+with a NaN input returns NaN. At probabilities zero and one, the lower quantile returns negative and positive
+infinity, respectively. The upper quantile reverses those endpoints.
+
+## Plan a t test
+
+`PlannedTTest` calculates power for a fixed effect and the probability of success for an uncertain effect.
+For example, a study comparing two group means needs 64 people per group for 80% power if the true gain is 5 points
+and the standard deviation is 10. If the gain itself has a normal distribution with mean 5 and standard deviation 3,
+the study needs 148 per group for an 80% chance of detecting a real gain. Both calculations use a one-sided test
+at the 2.5% level. See the
+[planning example](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md#choose-a-study-size).
 
 ## What the libraries need
 

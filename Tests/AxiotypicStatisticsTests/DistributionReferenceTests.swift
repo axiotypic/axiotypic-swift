@@ -38,19 +38,19 @@ private struct ReferenceFile: Decodable {
     }
 }
 
+func loadReference<File: Decodable>(_ name: String) throws -> File {
+    let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent()
+    let data = try Data(contentsOf: root.appending(path: "test-data/axiotypic-dotnet/\(name)"))
+    return try JSONDecoder().decode(File.self, from: data)
+}
+
 /// Uses the same error bounds as DistributionReferenceTests in axiotypic-dotnet.
 struct DistributionReferenceTests {
     private let step = Double.ulpOfOne / 2
 
-    func load<File: Decodable>(_ name: String) throws -> File {
-        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let data = try Data(contentsOf: root.appending(path: "test-data/axiotypic-dotnet/\(name)"))
-        return try JSONDecoder().decode(File.self, from: data)
-    }
-
     @Test func matchesSharedDistributions() throws {
-        let file: ReferenceFile = try load("distributions.json")
+        let file: ReferenceFile = try loadReference("distributions.json")
         var checked = 0
         for reference in file.distributions {
             let parts = reference.name.split(separator: " ")

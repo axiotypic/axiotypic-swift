@@ -26,6 +26,7 @@ overrides:
 words:
   - atanh
   - axiotypic
+  - brentq
   - chebyshev
   - clenshaw
   - copysign
@@ -37,9 +38,13 @@ words:
   - frankbuckley
   - hypot
   - indelvi
+  - kronrod
   - noncentrality
   - nonsending
+  - numpy
+  - quadpack
   - roundoff
+  - scipy
   - significand
   - simctl
   - startswith
