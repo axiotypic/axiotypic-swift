@@ -175,4 +175,18 @@ struct CausalAnalysisTests {
         #expect(fewer.precedes(tied))
         #expect(stronger.precedes(fewer))
     }
+
+    @Test func adjustmentRoundingAtTheEffectCutoff() async throws {
+        // The coefficient left after adjusting for A is just below the cutoff in .NET.
+        // A target near the test level would otherwise give a size for this tiny effect.
+        let inputs = try study("A [adjusted] A -> {T Y} T -> Y")
+            .applying(.effect(2, 0, 0.4))
+            .applying(.effect(2, 1, 0.7))
+            .applying(.effect(0, 1, 1e-9))
+            .applying(.targetPercent(2.5000001))
+        let analysis = try await CausalAnalyst().analyze(inputs)
+        #expect(analysis.current.isValid)
+        #expect(analysis.current.noSize == .noEffect)
+        #expect(analysis.current.peopleNeeded == nil)
+    }
 }

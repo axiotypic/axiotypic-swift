@@ -86,8 +86,10 @@ struct LinearModel {
         for row in matrix.indices {
             for column in 0...row {
                 var value = matrix[row][column]
+                // Round once per subtraction, as in .NET. An extra rounding can move
+                // an adjusted coefficient across the cutoff for the size search.
                 for k in 0..<column {
-                    value -= lower[row][k] * lower[column][k]
+                    value = value.addingProduct(-lower[row][k], lower[column][k])
                 }
                 if row == column {
                     guard value > 0 else { throw PlanningError.noConvergence }
