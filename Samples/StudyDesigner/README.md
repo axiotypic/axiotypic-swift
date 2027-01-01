@@ -54,13 +54,43 @@ contain up to 1,000,000 bytes and 15 variables. A name can have up to 40 UTF-16 
 During a drag, display `editor.drawing`. The committed inputs change only when the drag finishes.
 Use `hasSameResults(as:)` to keep the current analysis after a move or a change of layout.
 
+## Compare study sizes in the core
+
+Pass the editor's inputs to [CausalAnalyst](Core/CausalAnalyst.swift) from an asynchronous function.
+Reuse the analyst to keep the results when a variable moves.
+
+```swift
+let analyst = CausalAnalyst()
+let analysis = try await analyst.analyze(editor.inputs)
+if let best = analysis.best, let size = best.peopleNeeded {
+    let names = best.adjusted.compactMap { editor.inputs.graph.variable($0)?.name }
+    print(names, size)
+}
+```
+
+An arrow gives the change in the child, in standard deviations, for a one standard deviation increase
+in its parent. The model adds the effects along all directed paths. Each variable has variance one.
+If its parents explain more than 99.9% of that variance, the analyst keeps the graph checks and
+withholds the numerical results.
+
+The graph determines whether a choice of adjustment variables gives a valid estimate. Even a biased
+choice can have high power. The analyst reports its regression coefficient and power but gives it no
+recommended size. For a valid choice, the analyst searches up to 100,000 people for the requested
+power in a one-sided t test at 2.5%. Effects of magnitude at most 1e-9 count as zero for this search.
+
+With up to ten measured variables besides the cause and outcome, the analyst compares every subset.
+Larger graphs include the current choice, no adjustment, each variable alone, up to 50 minimal sets,
+the optimal set when available and the measured causes that do not follow from the treatment.
+Check `hasAllChoices` and `hasAllPredictions` before showing the lists as complete.
+
 ## Check the sample
 
 Run `swift test --filter StudyDesignerTests` at the root of the checkout. SwiftPM compiles the files in
 [Core](Core) without SwiftUI. The tests read the [shared plans](../../test-data/axiotypic-dotnet/study-designer-plans.json).
 On macOS they also compile and run the Swift examples and compare their output with the results on the page.
-The graph tests check the [shared files](../../test-data/axiotypic-dotnet/study-designer-files.json)
-and the inputs in the [shared analyses](../../test-data/axiotypic-dotnet/study-designer-graphs.json).
+The graph tests check the [shared files](../../test-data/axiotypic-dotnet/study-designer-files.json),
+[analyses](../../test-data/axiotypic-dotnet/study-designer-graphs.json) and
+[Cholesky factors](../../test-data/axiotypic-dotnet/linear_algebra.json).
 
 Use **Product > Test** in the app scheme on each destination to check input, resizing or rotation,
 accessibility and the code sheet. On Xcode 27 with a version 27 destination, the VoiceOver test checks
