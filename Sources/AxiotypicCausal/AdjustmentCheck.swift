@@ -31,14 +31,38 @@ public struct AdjustmentDiagnostic: Equatable, Sendable {
     /// Relevant inputs, endpoints or measured candidates that could block the reported path.
     public let variables: [String]
     /// A path explaining this finding, if applicable.
-    public let path: CausalPath?
+    ///
+    /// The check builds directed paths on demand. Read this property once to reuse a long path.
+    public var path: CausalPath? { makePath() }
     /// Whether the finding alone leaves the check valid.
     public var isAdvisory: Bool { code == .noCausalPath || code == .treatmentDescendant }
+
+    private let makePath: @Sendable () -> CausalPath?
 
     init(_ code: AdjustmentCode, _ variables: [String], path: CausalPath? = nil) {
         self.code = code
         self.variables = variables
-        self.path = path
+        self.makePath = { path }
+    }
+
+    // Share the question's route tables. Copying a full path per input takes quadratic space on a chain.
+    fileprivate init(
+        _ code: AdjustmentCode, at node: Int, in graph: CausalGraph, from origin: [Int?], to outcome: [Int?]? = nil
+    ) {
+        self.code = code
+        self.variables = graph.names([node])
+        self.makePath = {
+            var nodes = Array(route(from: node, toward: origin).reversed())
+            if let outcome { nodes.append(contentsOf: route(from: node, toward: outcome).dropFirst()) }
+            let names = graph.names(nodes)
+            let arrows = zip(names, names.dropFirst()).map(CausalArrow.init)
+            return CausalPath(variables: names, arrows: arrows, colliders: [], openingRoutes: [:])
+        }
+    }
+
+    /// Two findings are equal when their codes, variables and paths match.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.code == rhs.code && lhs.variables == rhs.variables && lhs.path == rhs.path
     }
 }
 
@@ -67,19 +91,15 @@ extension TotalEffectQuestion {
         var later: [Int] = []
         for i in inputs {
             try Task.checkCancellation()
-            let member = graph.names([i])
             if graph.variables[i].isLatent {
-                findings.append(AdjustmentDiagnostic(.latentInput, member))
+                findings.append(AdjustmentDiagnostic(.latentInput, graph.names([i])))
             } else if fromMediator[i] == i {
-                let path =
-                    route(from: i, toward: fromTreatment).reversed() + route(from: i, toward: toOutcome).dropFirst()
-                findings.append(AdjustmentDiagnostic(.blockedCausalPath, member, path: graph.path(Array(path))))
+                findings.append(
+                    AdjustmentDiagnostic(.blockedCausalPath, at: i, in: graph, from: fromTreatment, to: toOutcome))
             } else if fromOutcome[i] != nil {
-                let path = route(from: i, toward: fromOutcome).reversed()
-                findings.append(AdjustmentDiagnostic(.outcomeDescendant, member, path: graph.path(Array(path))))
+                findings.append(AdjustmentDiagnostic(.outcomeDescendant, at: i, in: graph, from: fromOutcome))
             } else if fromMediator[i] != nil {
-                let path = route(from: i, toward: fromMediator).reversed()
-                findings.append(AdjustmentDiagnostic(.mediatorDescendant, member, path: graph.path(Array(path))))
+                findings.append(AdjustmentDiagnostic(.mediatorDescendant, at: i, in: graph, from: fromMediator))
             } else if fromTreatment[i] != nil {
                 later.append(i)
             }
@@ -109,7 +129,8 @@ extension TotalEffectQuestion {
         }
         if let open {
             let blockers = open.filter { $0 != start && $0 != end && !graph.variables[$0].isLatent && !forbidden($0) }
-            findings.append(AdjustmentDiagnostic(.openBackDoor, graph.names(blockers), path: graph.path(open)))
+            findings.append(
+                AdjustmentDiagnostic(.openBackDoor, graph.names(blockers), path: graph.path(open, toward: toward)))
         }
         if let collider {
             let roots = try collider.colliders.map(graph.index)
@@ -118,8 +139,7 @@ extension TotalEffectQuestion {
             findings.append(AdjustmentDiagnostic(.openedCollider, graph.names(members), path: collider))
         }
         for i in later where collider == nil || (inputs.count > 1 && !activators.contains(i)) {
-            let path = route(from: i, toward: fromTreatment).reversed()
-            findings.append(AdjustmentDiagnostic(.treatmentDescendant, graph.names([i]), path: graph.path(Array(path))))
+            findings.append(AdjustmentDiagnostic(.treatmentDescendant, at: i, in: graph, from: fromTreatment))
         }
         return AdjustmentCheck(variables: names, diagnostics: findings)
     }
@@ -146,6 +166,8 @@ extension TotalEffectQuestion {
                 flow.connect(2 * i, 2 * i + 1)
                 for parent in links.parents[i] where parent != collider && toward[parent] != parent {
                     flow.connect(2 * i + 1, 2 * parent)
+                    // A downward step must lead to the target collider or to an earlier
+                    // turn at an open collider. In both cases the child reaches a fixed input.
                     if toward[i] != nil { flow.connect(2 * parent + 1, 2 * i) }
                 }
             }

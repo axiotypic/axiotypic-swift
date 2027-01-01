@@ -87,6 +87,22 @@ struct AdjustmentTests {
         #expect(opened.path?.openingRoutes["M"] == ["M", "D"])
     }
 
+    @Test func manyBlockedVariablesCanShareOneLongPath() throws {
+        let names = (0..<10_000).map(String.init)
+        let graph = try makeGraph(names, zip(names, names.dropFirst()).map(CausalArrow.init))
+        let question = try graph.totalEffect(of: "0", on: "9999")
+        let check = try question.checkAdjustment(Array(names.dropFirst().dropLast()))
+        #expect(!check.isValid)
+        #expect(check.diagnostics.count == names.count - 2)
+        // Read only the explanations a caller selects. Every mediator lies on the same path.
+        let first = try #require(check.diagnostics.first)
+        let last = try #require(check.diagnostics.last)
+        #expect(first.path?.variables == names)
+        #expect(last.path?.arrows == graph.arrows)
+        #expect(first != last)
+        #expect(first == check.diagnostics.first)
+    }
+
     @Test func onlyHarmlessDescendantsReceiveAdvice() throws {
         let graph = try makeGraph(
             ["T", "Y", "A", "B", "C", "D"],

@@ -54,8 +54,9 @@ struct Separators {
         try closestCut(allowed: eligible, required: Array(repeating: false, count: eligible.count))
     }
 
-    // Every path must cross the first boundary. Retain only members that can also be
-    // reached from the other end without passing through another boundary member.
+    // Every path crosses the boundary. Its last boundary member is reachable from the
+    // second endpoint without crossing any other member. These last members form a cut.
+    // Each is necessary because the first endpoint can reach it without any other allowed node.
     private func closestCut(allowed: [Bool], required: [Bool]) throws -> [Int]? {
         var boundary = try reach(from: first, stoppingAt: allowed)
         guard !boundary[second] else { return nil }
@@ -68,6 +69,10 @@ struct Separators {
             if boundary[i] && otherSide[i] {
                 cut.append(i)
             } else if required[i] {
+                // A required node stays on the boundary as we exclude choices. If every path
+                // from it to the second endpoint crosses another boundary node, the first
+                // endpoint can reach that other node directly, bypassing the required one.
+                // No minimal cut in this branch can therefore require this node.
                 return nil
             }
         }

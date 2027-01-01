@@ -58,7 +58,7 @@ extension CausalGraph {
         return open
     }
 
-    func path(_ nodes: [Int], toward: [Int?] = []) -> CausalPath {
+    func path(_ nodes: [Int], toward: [Int?]) -> CausalPath {
         let ordered = names(nodes)
         var arrows: [CausalArrow] = []
         var colliders: [String] = []
