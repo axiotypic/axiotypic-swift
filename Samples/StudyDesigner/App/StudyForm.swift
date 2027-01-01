@@ -47,8 +47,8 @@ struct StudyForm: View {
             input(.target, "Target (%)", $inputs.target)
             Text(
                 inputs.claim == .gainOrLoss
-                    ? "Both directions count for power. Success needs a real gain detected at half the level."
-                    : "A one-sided test counts gains only. A level of 0.025 allows a 2.5% false positive rate."
+                    ? "Both directions count for power. The test uses half the significance level for each direction."
+                    : "A one-sided test counts gains only. The significance level is the chance of finding a gain when there is no difference."
             )
             .font(.callout)
             .foregroundStyle(.secondary)

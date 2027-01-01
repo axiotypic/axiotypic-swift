@@ -6,6 +6,13 @@ enum StudyText {
 
     static func count(_ n: Int) -> String { n.formatted(.number.locale(locale)) }
 
+    // Rounding an input like 0.49999 to four digits would give an invalid test level.
+    static func entered(_ n: Double) -> String {
+        n.formatted(.number.locale(locale).precision(.significantDigits(1...17)))
+    }
+
+    static func points(_ n: Double) -> String { entered(n) + (n == 1 ? " point" : " points") }
+
     static func amount(_ n: Double) -> String {
         n.formatted(.number.locale(locale).precision(.significantDigits(1...4)))
     }
@@ -13,7 +20,16 @@ enum StudyText {
     static func percent(_ p: Double) -> String {
         if p > 0 && p < 0.0005 { return "<0.1%" }
         if p < 1 && p >= 0.9995 { return ">99.9%" }
-        return p.formatted(.percent.locale(locale).precision(.fractionLength(1)))
+        return p.formatted(
+            .percent.locale(locale).precision(.fractionLength(1)).rounded(rule: .toNearestOrAwayFromZero))
+    }
+
+    // Show enough digits to distinguish a nearby ceiling from the target.
+    static func ceiling(_ p: Double, target: Double) -> String {
+        let gap = abs(p - target)
+        guard gap > 0, gap <= 0.0005 else { return percent(p) }
+        let digits = min(15, max(2, Int(ceil(-log10(gap * 100)))))
+        return p.formatted(.percent.locale(locale).precision(.fractionLength(1...digits)))
     }
 
     static func size(_ result: PlannedSize) -> String {
@@ -31,14 +47,15 @@ struct Metric: Sendable {
 extension StudyPlan {
     private typealias Text = StudyText
 
-    var targetLabel: String { Text.amount(request.targetPercent) + "%" }
+    var targetLabel: String { Text.entered(request.targetPercent) + "%" }
+    var ceilingLabel: String? { successSize.map { Text.ceiling($0.ceiling, target: request.target) } }
     var sizeLabel: String { Text.count(request.size) + " " + assumptions.design.unit }
     var powerLabel: String { Text.percent(result.power) }
     var successLabel: String? { success.map(Text.percent) }
 
     var metrics: [Metric] {
         var values = [
-            Metric(label: "Power", value: powerLabel, detail: "At a gain of \(Text.amount(assumptions.gain)) points")
+            Metric(label: "Power", value: powerLabel, detail: "At a gain of \(Text.points(assumptions.gain))")
         ]
         if let successLabel {
             values.append(
@@ -74,16 +91,16 @@ extension StudyPlan {
                 "Power stays below \(targetLabel) even at \(Text.count(powerSize.largestSize)) \(assumptions.design.unit)."
             )
         }
-        if let size = successSize {
+        if let size = successSize, let ceilingLabel {
             switch size.status {
             case .found: break
             case .outOfReach:
                 messages.append(
-                    "No size reaches \(targetLabel) success. Only \(Text.percent(size.ceiling)) of plausible gains are positive."
+                    "No size reaches \(targetLabel) success. Only \(ceilingLabel) of plausible gains are positive."
                 )
             case .largestSizeTooSmall:
                 messages.append(
-                    "The \(targetLabel) success target needs more than \(Text.count(size.largestSize)) \(assumptions.design.unit). The ceiling is \(Text.percent(size.ceiling))."
+                    "The \(targetLabel) success target needs more than \(Text.count(size.largestSize)) \(assumptions.design.unit). The ceiling is \(ceilingLabel)."
                 )
             }
         }
@@ -96,13 +113,22 @@ extension StudyPlan {
         if assumptions.twoSided { text += " and below −\(cutoff) as a loss" }
         text += ". At the expected gain, \(Text.percent(curves.expected.gainChance)) of studies find a gain"
         if assumptions.twoSided { text += " and \(Text.percent(curves.expected.lossChance)) find a loss" }
-        return text + ". Estimates use the planned spread for comparison."
+        text += ". With no true difference, \(Text.percent(assumptions.level)) find a significant result."
+        return text + " Estimates are scaled to the planned spread."
     }
 
     var sizeNote: String {
         var text = "At \(sizeLabel), power is \(powerLabel)"
         if let successLabel { text += " and the probability of success is \(successLabel)" }
-        return text + ". The target is \(targetLabel)."
+        text += "."
+        if let needed = (successSize ?? powerSize).size {
+            let measure = successSize == nil ? "Power" : "Success"
+            text += " \(measure) first reaches \(targetLabel) at \(Text.count(needed)) \(assumptions.design.unit)."
+        } else {
+            text += " The target is \(targetLabel)."
+        }
+        if let ceilingLabel { text += " The ceiling for success is \(ceilingLabel)." }
+        return text
     }
 
     var gainNote: String? {
@@ -112,7 +138,7 @@ extension StudyPlan {
     }
 
     var sensitivityNote: String {
-        "With a standard deviation of \(Text.amount(1.2 * assumptions.spread)) instead of \(Text.amount(assumptions.spread)), power at the expected gain is \(Text.percent(curves.powerWithLargerSpread)) instead of \(powerLabel)."
+        "With a standard deviation of \(Text.amount(1.2 * assumptions.spread)) instead of \(Text.entered(assumptions.spread)), power at the expected gain is \(Text.percent(curves.powerWithLargerSpread)) instead of \(powerLabel)."
     }
 
     var tableHeaders: [String] {

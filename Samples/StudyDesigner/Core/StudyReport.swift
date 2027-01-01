@@ -48,10 +48,10 @@ extension StudyPlan {
         let a = assumptions
         let inputs = [
             ["Design", a.design.name], ["Claim", a.claim.name],
-            ["Expected gain", StudyText.amount(a.gain) + " points"],
-            [a.design.spreadLabel, StudyText.amount(a.spread) + " points"],
-            ["SD of plausible gains", a.gainSpread.map { StudyText.amount($0) + " points" } ?? "Fixed gain"],
-            ["Significance level", StudyText.amount(a.level)], ["Planned size", sizeLabel], ["Target", targetLabel],
+            ["Expected gain", StudyText.points(a.gain)],
+            [a.design.spreadLabel, StudyText.points(a.spread)],
+            ["SD of plausible gains", a.gainSpread.map(StudyText.points) ?? "Fixed gain"],
+            ["Significance level", StudyText.entered(a.level)], ["Planned size", sizeLabel], ["Target", targetLabel],
         ]
         var sections = [
             format.heading(success == nil ? "Power and detectable gain" : "Power and assurance", level: 1),

@@ -7,6 +7,7 @@ struct StudyCharts: View {
     private var curves: StudyCurves { page.curves }
     private let dashed = StrokeStyle(lineWidth: 2, dash: [6, 4])
     private let dotted = StrokeStyle(lineWidth: 2, dash: [2, 3])
+    private let ceilingStyle = StrokeStyle(lineWidth: 1.5, dash: [10, 3, 2, 3])
 
     var body: some View {
         panel("Estimates", note: page.estimateNote) {
@@ -18,7 +19,7 @@ struct StudyCharts: View {
                 cutoff(page.result.criticalEstimate)
                 if page.assumptions.twoSided { cutoff(-page.result.criticalEstimate) }
             }
-            .chartXAxisLabel("Estimate in points")
+            .chartXAxisLabel("Scaled estimate in points")
             .accessibilityLabel("Estimate distributions")
             .chartYAxisLabel("Density")
             .frame(height: 215)
@@ -30,6 +31,9 @@ struct StudyCharts: View {
             key("Power", color: .indigo)
             if page.success != nil { key("Probability of success", color: .teal, style: dashed) }
             key("Target of \(page.targetLabel)", color: .secondary, style: dotted)
+            if let ceiling = page.ceilingLabel {
+                key("Success ceiling of \(ceiling)", color: .teal, style: ceilingStyle)
+            }
         }
         if let note = page.gainNote {
             panel("Plausible gains", note: note) {
@@ -57,13 +61,14 @@ struct StudyCharts: View {
             .frame(height: 215)
             let sd = page.assumptions.spread
             key("Smaller SD (\(StudyText.amount(sd * 0.8)))", color: .teal, style: dashed)
-            key("Planned SD (\(StudyText.amount(sd)))", color: .indigo)
+            key("Planned SD (\(StudyText.entered(sd)))", color: .indigo)
             key("Larger SD (\(StudyText.amount(sd * 1.2)))", color: .orange, style: dotted)
         }
     }
 
     private var sizes: some View {
         let points = page.sizePoints
+        let needed = page.successSize ?? page.powerSize
         return Chart {
             LinePlot(points, x: .value("Size", \.size), y: .value("Power", \.power), series: .value("Chance", "Power"))
                 .foregroundStyle(.indigo)
@@ -79,6 +84,11 @@ struct StudyCharts: View {
                     .foregroundStyle(.teal)
                     .symbol(.diamond)
             }
+            if let success = page.successSize {
+                RuleMark(y: .value("Success ceiling", success.ceiling))
+                    .lineStyle(ceilingStyle)
+                    .foregroundStyle(.teal)
+            }
             RuleMark(y: .value("Target", page.request.target))
                 .lineStyle(dotted)
                 .foregroundStyle(.secondary)
@@ -86,6 +96,11 @@ struct StudyCharts: View {
                 .foregroundStyle(.secondary)
             PointMark(x: .value("Size", page.request.size), y: .value("Power", page.result.power))
                 .foregroundStyle(.indigo)
+            if let size = needed.size, size != page.request.size, size <= page.sizeCurve.upper {
+                PointMark(x: .value("Size needed", size), y: .value("Chance", needed.probability))
+                    .foregroundStyle(page.successSize == nil ? Color.indigo : .teal)
+                    .symbol(.square)
+            }
         }
         .chanceAxis()
         .chartXAxisLabel(page.tableHeaders[0])

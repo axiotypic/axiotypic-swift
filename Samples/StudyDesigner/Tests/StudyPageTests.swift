@@ -63,6 +63,16 @@ struct StudyPageTests {
         #expect(page.assumptions.design.unit == unit)
         #expect(page.powerSize.size == expected.sizeForPower.size)
         #expect(page.successSize?.size == expected.sizeForSuccess?.size)
+        #expect(page.sizePoints.map(\.size) == Set(page.sizePoints.map(\.size)).sorted())
+        #expect(page.rows.map(\.size) == Set(page.rows.map(\.size)).sorted())
+        if let size = expected.sizeForSuccess?.size, size <= page.sizeCurve.upper {
+            let row = try #require(page.rows.first { $0.size == size })
+            #expect(row.success == page.successSize?.probability)
+        }
+        if let size = expected.sizeForPower.size, size <= page.sizeCurve.upper {
+            let row = try #require(page.rows.first { $0.size == size })
+            #expect(row.power == page.powerSize.probability)
+        }
         let selected = try #require(page.rows.first { $0.size == example.inputs.size })
         #expect(abs(selected.power - expected.power) < 1e-9)
         #expect(page.powerLabel == StudyText.percent(expected.power))

@@ -11,12 +11,10 @@ struct SizePoint: Sendable {
 
 // A curve is independent of the selected size and target while the plotted range is unchanged.
 final class SizeCurve: Sendable {
-    let assumptions: Assumptions
     let upper: Int
     let points: [SizePoint]
 
-    init(_ assumptions: Assumptions, upper: Int, evaluate: (Int) throws -> SizePoint) throws {
-        self.assumptions = assumptions
+    init(upper: Int, evaluate: (Int) throws -> SizePoint) throws {
         self.upper = upper
         var samples: [SizePoint] = []
         for i in 0..<80 {
@@ -36,22 +34,21 @@ struct StudyPlan: Sendable {
     let powerSize: PlannedSize
     let successSize: PlannedSize?
     let sizeCurve: SizeCurve
+    let sizePoints: [SizePoint]
     let curves: StudyCurves
 
     var assumptions: Assumptions { request.assumptions }
-    var selected: SizePoint { SizePoint(size: request.size, power: result.power, success: success) }
-
-    // Include the exact selection even when the cached grid steps over it.
-    var sizePoints: [SizePoint] {
-        (sizeCurve.points.filter { $0.size != request.size } + [selected]).sorted { $0.size < $1.size }
-    }
 
     var rows: [SizePoint] {
-        let points = sizePoints
-        return points.enumerated().compactMap { index, point in
-            index.isMultiple(of: max(1, points.count / 10)) || index == points.count - 1 || point.size == request.size
-                ? point : nil
+        // Sample the stable grid first, so moving the selection does not move other rows.
+        let grid = sizeCurve.points
+        var sizes: Set<Int> = [request.size, sizeCurve.upper]
+        for index in stride(from: 0, to: grid.count, by: max(1, grid.count / 10)) {
+            sizes.insert(grid[index].size)
         }
+        if let power = powerSize.size { sizes.insert(power) }
+        if let success = successSize?.size { sizes.insert(success) }
+        return sizePoints.filter { sizes.contains($0.size) }
     }
 }
 
@@ -82,21 +79,36 @@ actor StudyPlanner {
         }
         try Task.checkCancellation()
 
-        // A remote target would compress the useful part of the graph. Still report its exact size.
-        let visible =
-            [request.size, powerSize.size, successSize?.size].compactMap { $0 }
-            .filter { $0 <= 10 * request.size }.max() ?? request.size
+        // As in the .NET planner, compare each recommendation with the range so far.
+        let recommendations = [powerSize.size, successSize?.size].compactMap { $0 }
+        var visible = request.size
+        for size in recommendations where size <= 10 * visible {
+            visible = max(visible, size)
+        }
         let upper = min(PlanRequest.limit, Int(axisEnd(max(10, 1.35 * Double(visible))).rounded()))
+        func point(at size: Int) throws -> SizePoint {
+            let power = try test.power(size: size, effect: a.gain)
+            let chance = try gains.map { try test.probabilityOfSuccess(size: size, effects: $0) }
+            return SizePoint(size: size, power: power, success: chance)
+        }
         let sizeCurve: SizeCurve
         if let cached = previous?.sizeCurve, cached.upper == upper {
             sizeCurve = cached
         } else {
-            sizeCurve = try SizeCurve(a, upper: upper) { size in
-                let power = try test.power(size: size, effect: a.gain)
-                let chance = try gains.map { try test.probabilityOfSuccess(size: size, effects: $0) }
-                return SizePoint(size: size, power: power, success: chance)
-            }
+            sizeCurve = try SizeCurve(upper: upper, evaluate: point)
         }
+
+        // Put the exact chances on both the chart and the table, even between grid points.
+        var points = sizeCurve.points
+        if !points.contains(where: { $0.size == request.size }) {
+            points.append(SizePoint(size: request.size, power: result.power, success: success))
+        }
+        for size in recommendations where size <= upper && !points.contains(where: { $0.size == size }) {
+            try Task.checkCancellation()
+            let known = previous?.sizePoints.first { $0.size == size }
+            points.append(try known ?? point(at: size))
+        }
+        points.sort { $0.size < $1.size }
 
         let curves: StudyCurves
         if let previous, previous.request.size == request.size {
@@ -108,7 +120,7 @@ actor StudyPlanner {
         let page = StudyPlan(
             request: request, result: result, smallestGain: smallestGain, success: success, powerSize: powerSize,
             successSize: successSize,
-            sizeCurve: sizeCurve, curves: curves)
+            sizeCurve: sizeCurve, sizePoints: points, curves: curves)
         try Task.checkCancellation()
         last = page
         return page

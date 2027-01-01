@@ -8,7 +8,11 @@ final class StudyDesignerUITests: XCTestCase {
         app.launch()
         let field = app.textFields["gain"]
         let code = app.buttons["showCode"]
+        let report = app.descendants(matching: .any).matching(identifier: "copyReport").firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertEqual(field.label, "Expected gain")
+        XCTAssertTrue(report.exists)
+        XCTAssertFalse(report.isEnabled)
         XCTAssertFalse(code.isEnabled)
         #if os(macOS)
             field.click()
@@ -22,6 +26,7 @@ final class StudyDesignerUITests: XCTestCase {
             if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
         #endif
         XCTAssertTrue(code.wait(for: \.isEnabled, toEqual: true, timeout: 60))
+        XCTAssertTrue(report.isEnabled)
         let window = app.windows.firstMatch
         capture(window, name: "Study plan")
         let audits: XCUIAccessibilityAuditType = [.sufficientElementDescription, .elementDetection]
@@ -57,8 +62,10 @@ final class StudyDesignerUITests: XCTestCase {
     }
 
     #if compiler(>=6.4)
-        @available(iOS 27, macOS 27, *)
         func testVoiceOverReadsGain() async throws {
+            guard #available(iOS 27, macOS 27, *) else {
+                throw XCTSkip("VoiceOver automation requires iOS 27 or macOS 27.")
+            }
             let voice = XCUIDevice.shared.voiceOverService
             let enabled = voice.isEnabled
             defer { if !enabled && voice.isEnabled { try? voice.disable() } }
