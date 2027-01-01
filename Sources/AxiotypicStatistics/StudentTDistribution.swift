@@ -116,7 +116,9 @@ public struct StudentTDistribution: Sendable {
 
     // Split the positive half of the standard distribution at t. Near the median the inverse needs
     // the area from zero to t directly. Farther out it needs the area beyond t directly.
-    private func probabilities(_ t: Double, weight: Double) -> (center: Double, tail: Double, slope: Double) {
+    private func probabilities(
+        _ t: Double, weight: Double, useCenter: Bool = false
+    ) -> (center: Double, tail: Double, slope: Double) {
         let half = 0.5 * weight
         let slope = scaledExponential(exponent(t), factor: t * peak * weight, divisor: 1)
         if t < 1e-9 * min(1, root) { return (slope, half - slope, slope) }
@@ -134,28 +136,57 @@ public struct StudentTDistribution: Sendable {
             let center = 0.5 * slope / Self.fraction(0.5, a, y, excess)
             return (center, half - center, slope)
         }
+        if useCenter && degreesOfFreedom < 1 {
+            let center = weight * centralArea(x, a)
+            return (center, half - center, slope)
+        }
         let tail = 0.5 * slope / Self.fraction(a, 0.5, x, -excess)
         return (half - tail, tail, slope)
     }
 
-    // Even part of the incomplete beta continued fraction (DLMF 8.17.22), evaluated by Lentz's method.
+    // With few degrees of freedom the area can still be small well past √ν. Start with the
+    // area up to √ν, where the beta argument is 1/2. Integrate from x to 1/2 by expanding
+    // (1 - u)^(-1/2) in the beta density u^(a - 1) (1 - u)^(-1/2). Each power of u
+    // contributes a factor of (1/2)^(a + k) (1 - (2x)^(a + k)) / (a + k).
+    private func centralArea(_ x: Double, _ a: Double) -> Double {
+        let halfPower = exp2(-a)
+        let slope = root * peak * halfPower / sqrt(2.0)
+        let atRoot = 0.5 * slope / Self.fraction(0.5, a, 0.5, 0.25 * (1 - degreesOfFreedom))
+        var sum = -expm1(a * log(2 * x))
+        var power = 1 - sum
+        var coefficient = 1.0
+        var k = 1.0
+        while true {
+            coefficient *= (k - 0.5) / (2 * k)
+            power *= 2 * x
+            let next = sum + coefficient * a / (a + k) * (1 - power)
+            if next == sum { return atRoot + (peak / root) * halfPower * sum }
+            sum = next
+            k += 1
+        }
+    }
+
+    // Even part of the incomplete beta continued fraction (DLMF 8.17.22). Steed's method adds
+    // the change from each term. Multiplying successive ratios close to one loses those changes.
     // Compute the shortfall a(1 - x) - bx at the call site, before either share rounds to one.
     private static func fraction(_ a: Double, _ b: Double, _ x: Double, _ shortfall: Double) -> Double {
-        var result = a * (shortfall + 1) / (a + 1)
-        var c = result
+        let first = a * (shortfall + 1) / (a + 1)
+        var correction = 0.0
+        var change = 0.0
         var d = 0.0
         var m = 1.0
         while true {
             let odd = a + 2 * m - 1
-            let numerator = (a + m - 1) / odd * ((a + b + m - 1) / odd) * m * (b - m) * x * x
+            let numerator = (a + (m - 1)) / odd * ((a + b + (m - 1)) / odd) * m * (b - m) * x * x
             let denominator =
                 m + m * (b - m) * x / odd
                 + (a + m) / (odd + 2) * (shortfall + 1 + m * (2 - x))
-            d = 1 / (numerator * d + denominator)
-            c = denominator + numerator / c
-            let factor = c * d
-            result *= factor
-            if abs(factor - 1) <= Double.ulpOfOne { return result }
+            let previous = d
+            d = 1 / (numerator * previous + denominator)
+            change = numerator * d * (m == 1 ? 1 : -previous * change)
+            let next = correction + change
+            if next == correction { return first + correction }
+            correction = next
             m += 1
         }
     }
@@ -206,7 +237,7 @@ extension StudentTDistribution {
         var high = 1e9 * root
         var t = (0.5 - p) / peak
         while true {
-            let areas = probabilities(t, weight: weight)
+            let areas = probabilities(t, weight: weight, useCenter: useCenter)
             let area = useCenter ? areas.center : areas.tail
             if area == target { return t }
             if (area < target) == useCenter {

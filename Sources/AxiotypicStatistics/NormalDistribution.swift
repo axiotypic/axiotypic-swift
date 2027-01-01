@@ -103,6 +103,9 @@ public struct NormalDistribution: Sendable {
 
     private static func upperTail(_ z: Double) -> Double {
         let y = abs(z)
+        // Near the mean, y + 5 and y - 5 can both lose y. Compute the signed area
+        // from the mean first. For |z| < 1 it is less than 0.35.
+        if y < 1 { return 0.5 - 0.5 * erf(z / sqrt(2.0)) }
         if y > 40 { return z < 0 ? 1 : 0 }
         let (exponent, correction) = halfSquare(y)
         let scaled = series(scaledUpperNormal, at: (y - 5) / (y + 5)) / (y + 5)

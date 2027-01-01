@@ -31,10 +31,11 @@ words:
   - dlmf
   - docc
   - endswith
+  - expm
   - frankbuckley
   - indelvi
-  - lentz
   - nonsending
+  - roundoff
   - significand
   - simctl
   - startswith

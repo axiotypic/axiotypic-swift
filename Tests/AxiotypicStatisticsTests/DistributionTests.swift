@@ -83,6 +83,24 @@ struct DistributionTests {
         #expect(abs(try normal.upperQuantile(0.95) - 33.55146373048528) < 1e-12)
     }
 
+    @Test func normalDistinguishesTheProbabilitiesNextToHalf() throws {
+        let normal = NormalDistribution.standard
+        for p in [Double(0.5).nextDown, 0.5.nextUp] {
+            #expect(try normal.upperProbability(normal.upperQuantile(p)) == p)
+            #expect(try normal.cumulativeProbability(normal.quantile(p)) == p)
+        }
+    }
+
+    @Test func normalRetainsPrecisionBeforeUnderflow() {
+        let normal = NormalDistribution.standard
+        let tail = 6.105738376268699e-295
+        let density = 1.2686668607042955e-276
+        // The .NET normal reference tests allow six times the unit roundoff.
+        let limit = 3 * Double.ulpOfOne
+        #expect(abs(normal.upperProbability(36.686) - tail) <= limit * tail)
+        #expect(abs(normal.density(35.619) - density) <= limit * density)
+    }
+
     // Examples from the .NET DistributionTests and HalfAndMovedDistributionTests.
     @Test func normalLogDensityRoundsOnlyAfterSquaring() throws {
         let deviation = 5.273843307431499e-139
@@ -121,6 +139,23 @@ struct DistributionTests {
             #expect(abs(try cauchy.upperQuantile(p) / expected - 1) < 2e-14)
         }
         #expect(abs(try cauchy.upperQuantile(1e-300) / (1e300 / .pi) - 1) < 5e-14)
+    }
+
+    // Integrate the t density at 65 decimal digits, using the exact Double inputs.
+    // Near the median, rounding the tail before subtracting it from 0.5 loses digits.
+    @Test func studentQuantilesNearTheMedianWithFewDegreesOfFreedom() throws {
+        let student = try StudentTDistribution(degreesOfFreedom: 0.01)
+        let other = try StudentTDistribution(degreesOfFreedom: 0.015)
+        #expect(abs(try student.upperQuantile(0.494) / 0.15293032669167708 - 1) < 1e-14)
+        #expect(abs(try student.quantile(0.488) / -0.5654418535856735 - 1) < 2e-14)
+        #expect(abs(try other.upperQuantile(0.493) / 0.13374050695377335 - 1) < 1e-14)
+    }
+
+    @Test func studentTailsWithManyDegreesOfFreedom() throws {
+        let student = try StudentTDistribution(degreesOfFreedom: 1e6)
+        let other = try StudentTDistribution(degreesOfFreedom: 1e9)
+        #expect(abs(student.upperProbability(1.437) / 0.07535915320712822 - 1) < 8e-15)
+        #expect(abs(other.cumulativeProbability(-1.467) / 0.07118802783098892 - 1) < 8e-15)
     }
 
     @Test func scaleCanBringADensityBackIntoRange() throws {

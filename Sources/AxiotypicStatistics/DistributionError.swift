@@ -30,7 +30,13 @@ func symmetricQuantile(
 
 // A small scale can bring a density back into range even if the exponential alone would round to zero.
 func scaledExponential(_ exponent: Double, factor: Double, divisor: Double) -> Double {
-    if exponent > -600 { return exp(exponent) * factor / divisor }
+    // Keep each exponential above exp(-700) when possible. Repeatedly multiplying
+    // a rounded fourth root loses precision when the full exponential would fit.
+    if exponent > -700 { return exp(exponent) * factor / divisor }
+    if exponent > -1400 {
+        let root = exp(exponent / 2)
+        return root * factor / divisor * root
+    }
     let root = exp(exponent / 4)
     return root * factor / divisor * root * root * root
 }
