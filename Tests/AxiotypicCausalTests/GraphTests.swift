@@ -49,6 +49,20 @@ struct GraphTests {
         #expect(try graph.isDSeparated("A", "D", given: ["C"]))
     }
 
+    @Test func colliderExplanationFollowsArrowOrder() throws {
+        // The path through U is shorter, so the check searches separately for a collider.
+        // Both A and B reach C, but the arrow from T to B comes first.
+        let graph = try makeGraph(
+            ["T", "Y", "A", "B", "C", "U"],
+            [
+                .init("U", "T"), .init("U", "Y"), .init("T", "B"), .init("T", "A"),
+                .init("A", "C"), .init("B", "C"), .init("Y", "C"),
+            ])
+        let check = try graph.totalEffect(of: "T", on: "Y").checkAdjustment(["C"])
+        let collider = try #require(check.diagnostics.first { $0.code == .openedCollider })
+        #expect(collider.path?.variables == ["T", "B", "C", "Y"])
+    }
+
     @Test func firstSmallestSeparatorAndLimits() throws {
         let graph = try makeGraph(
             ["A", "D", "C", "B"], [.init("A", "B"), .init("B", "C"), .init("C", "D")])
