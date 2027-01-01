@@ -38,9 +38,11 @@ struct PlanningNumericsTests {
         let file: Roots = try loadReference("root_finding.json")
         #expect(file.cases.count == 23)
         for row in file.cases {
-            let x = try brentRoot(
+            let bracket = try brentBracket(
                 from: row.lower, to: row.upper, absoluteTolerance: 1e-250, relativeTolerance: 1e-14, row.value)
+            let x = bracket.upperBound
             let tolerance = 1e-250 + 1e-14 * abs(x)
+            #expect(bracket.upperBound - bracket.lowerBound <= tolerance)
             #expect((row.lower...row.upper).contains(x))
             #expect(abs(row.brentq - x) <= 2 * tolerance, "SciPy: \(row.name)")
             if let numpy = row.numpy {
@@ -107,7 +109,7 @@ struct PlanningNumericsTests {
     }
 
     @Test func numericalFailuresDoNotProducePlans() {
-        #expect(throws: PlanningError.noConvergence) { try brentRoot(from: 0, to: 1) { $0 + 1 } }
+        #expect(throws: PlanningError.noConvergence) { try brentBracket(from: 0, to: 1) { $0 + 1 } }
         #expect(throws: PlanningError.noConvergence) { try GaussKronrod.integrate(from: 0, to: 1) { _ in .nan } }
     }
 }

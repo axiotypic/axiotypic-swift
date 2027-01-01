@@ -96,23 +96,28 @@ public struct PlannedTTest: Sendable {
         }
         return PlannedTTestResult(
             test: self, size: size, effect: effect, standardError: rule.standardError,
-            degreesOfFreedom: rule.degrees, criticalEstimate: direction * rule.critical * rule.standardError,
+            degreesOfFreedom: rule.degrees, criticalEstimate: direction * rule.effect(rule.critical),
             power: power, wrongSignRate: wrongSign, exaggeration: exaggeration)
     }
 
     /// Finds the smallest effect in the test direction with the requested power.
     ///
     /// The target must exceed the level and be below one. A two-sided test returns the positive effect.
+    /// The result is infinite if no finite effect in the test direction reaches the target.
     public func findEffect(size: Int, target: Double) throws -> Double {
         guard target > level, target < 1 else { throw PlanningError.invalidTarget }
         let rule = try Rule(self, size: size)
-        var upper = 1.0
-        while try rule.power(shift: upper) < target {
-            guard upper < Rule.largestShift else { throw PlanningError.noConvergence }
-            upper = min(2 * upper, Rule.largestShift)
+        // Search in measurement units. Converting a root from standard errors
+        // can round it below the target and make the size search add a person.
+        var upper = max(rule.standardError, Double.leastNonzeroMagnitude)
+        while try rule.power(shift: rule.shift(upper)) < target {
+            if upper == .greatestFiniteMagnitude { return direction * .infinity }
+            upper = min(2 * upper, .greatestFiniteMagnitude)
         }
-        let shift = try brentRoot(from: 0, to: upper, absoluteTolerance: 0) { try rule.power(shift: $0) - target }
-        return direction * rule.effect(shift)
+        let bracket = try brentBracket(from: 0, to: upper, absoluteTolerance: 0, relativeTolerance: 1e-14) {
+            try rule.power(shift: rule.shift($0)) - target
+        }
+        return direction * bracket.upperBound
     }
 
     /// Finds the first size with at least the target power for a fixed effect.
@@ -226,22 +231,32 @@ extension PlannedTTest {
             // 12 standard deviations from the peak of the retained tail the
             // omitted mass is less than 4e-33 of that tail.
             let mean = test.direction * effects.mean
-            let sd = effects.standardDeviation
-            let lower = max(-12, -mean / sd)
-            let upper = max(0, lower) + 12
+            let zero = -mean / effects.standardDeviation
+            let lower = max(-12, zero)
+            let upper = max(0, zero) + 12
+
+            // Express the shift in standard errors before sampling any effects.
+            // When the range includes zero effect, measure distances from there
+            // to keep the breakpoints distinct even for a very wide distribution.
+            let origin = lower == zero ? zero : 0
+            let initialShift = lower == zero ? 0 : shift(mean)
+            let scale = shift(effects.standardDeviation)
+            // At these limits either every effect on this side is detectable
+            // or the power is constant over the whole interval.
+            if !initialShift.isFinite || !scale.isFinite { return ceiling }
+            if scale == 0 { return try ceiling * tails(statistic(initialShift)).0 }
 
             // In a large study the rise in power can be very narrow. Place
             // boundaries around the critical estimate so the rule samples it.
             let spread = sqrt(1 + 0.5 * critical * critical / degrees)
             let points = [-8.0, -4, -2, 0, 2, 4, 8].map { distance in
-                let x = effect(critical + distance * spread)
-                return (x - mean) / sd
+                (critical + distance * spread - initialShift) / scale
             }
             let weight = 0x1p200
-            let integral = try GaussKronrod.integrate(from: lower, to: upper, breakpoints: points) { z in
-                let x = mean.addingProduct(z, sd)
-                let power = try statistic(shift(x)).upperProbability(critical)
-                return power * NormalDistribution.standardDensity(z, weight: weight)
+            let integral = try GaussKronrod.integrate(from: lower - origin, to: upper - origin, breakpoints: points) {
+                t in
+                let power = try statistic(initialShift.addingProduct(t, scale)).upperProbability(critical)
+                return power * NormalDistribution.standardDensity(origin + t, weight: weight)
             }
             return min(ceiling, integral.value / weight)
         }

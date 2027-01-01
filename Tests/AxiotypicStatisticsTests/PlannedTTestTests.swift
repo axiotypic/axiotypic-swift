@@ -101,6 +101,20 @@ struct PlannedTTestTests {
         }
     }
 
+    @Test func detectableEffectMeetsTheTargetAtThePlannedSize() throws {
+        for direction in [PlannedTTest.Alternative.greater, .less, .twoSided] {
+            let test = try PlannedTTest(.oneSample, standardDeviation: 10, alternative: direction, level: 0.025)
+            let effect = try test.findEffect(size: 64, target: 0.9)
+            #expect(try test.power(size: 64, effect: effect) >= 0.9)
+            #expect(try test.findSize(target: 0.9, effect: effect).size == 64)
+        }
+
+        let tiny = try PlannedTTest(.paired, standardDeviation: .leastNonzeroMagnitude)
+        #expect(try tiny.findEffect(size: 64, target: 0.8) == .leastNonzeroMagnitude)
+        let large = try PlannedTTest(.twoSample, standardDeviation: .greatestFiniteMagnitude)
+        #expect(try large.findEffect(size: 2, target: 0.8) == .infinity)
+    }
+
     // Independent integrals from PlannedTTestTests.ProbabilityOfSuccess_MatchesTheReference_InBothDirections.
     @Test func uncertainEffectsInBothDirections() throws {
         let up = try PlannedTTest(.twoSample, standardDeviation: 10, alternative: .greater, level: 0.025)
@@ -144,8 +158,34 @@ struct PlannedTTestTests {
             let result = try scaled.result(size: 9, effect: 2 * unit)
             #expect(result.power == reference.power)
             #expect(result.exaggeration == reference.exaggeration)
+            #expect(result.criticalEstimate == reference.criticalEstimate * unit)
             #expect(try scaled.findSize(target: 0.8, effect: unit).size == 10)
         }
+    }
+
+    @Test func unitsDoNotChangeSuccessOrRequiredSize() throws {
+        // The Study Designer example in units that can round an intermediate
+        // gain to zero or infinity, although all the inputs are finite.
+        for unit in [Double.leastNonzeroMagnitude, 1.7e307] {
+            let test = try PlannedTTest(.twoSample, standardDeviation: 10 * unit, alternative: .greater, level: 0.025)
+            let gains = try NormalDistribution(mean: 5 * unit, standardDeviation: 3 * unit)
+            let success = try test.probabilityOfSuccess(size: 64, effects: gains)
+            #expect(abs(success - 0.6668610062478857) < 1e-12)
+            #expect(try test.findSize(target: 0.8, effects: gains).size == 148)
+        }
+    }
+
+    @Test func wideRangeOfEffectsApproachesTheCeiling() throws {
+        let test = try PlannedTTest(.oneSample, standardDeviation: 1, alternative: .greater)
+        // At this spread almost every positive effect gives a significant result.
+        let effects = try NormalDistribution(mean: -1e16, standardDeviation: 1e16)
+        let chance = try test.probabilityOfSuccess(size: 3, effects: effects)
+        #expect(abs(chance - effects.upperProbability(0)) < 1e-14)
+        let wide = try NormalDistribution(mean: 0, standardDeviation: .greatestFiniteMagnitude)
+        #expect(try test.probabilityOfSuccess(size: 3, effects: wide) == 0.5)
+        let noisy = try PlannedTTest(.oneSample, standardDeviation: 10, alternative: .greater)
+        let narrow = try NormalDistribution(mean: 0, standardDeviation: .leastNonzeroMagnitude)
+        #expect(try noisy.probabilityOfSuccess(size: 3, effects: narrow) == noisy.level / 2)
     }
 
     @Test func invalidPlans() throws {

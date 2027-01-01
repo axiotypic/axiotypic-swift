@@ -4,15 +4,15 @@ import Foundation
 
 // Keep the root between two samples of opposite signs. The sample b always has
 // the smaller residual. Interpolate when that shortens the search, otherwise bisect.
-func brentRoot(
+func brentBracket(
     from lower: Double, to upper: Double,
     absoluteTolerance: Double = 1e-12, relativeTolerance: Double = 1e-12,
     _ function: (Double) throws -> Double
-) throws -> Double {
+) throws -> ClosedRange<Double> {
     var a = RootSample(x: lower, y: try function(lower))
-    if a.y == 0 { return a.x }
+    if a.y == 0 { return a.x...a.x }
     var b = RootSample(x: upper, y: try function(upper))
-    if b.y == 0 { return b.x }
+    if b.y == 0 { return b.x...b.x }
     guard a.y.isFinite, b.y.isFinite, a.y.sign != b.y.sign else { throw PlanningError.noConvergence }
     if abs(a.y) < abs(b.y) { swap(&a, &b) }
 
@@ -24,7 +24,7 @@ func brentRoot(
         let high = max(a.x, b.x)
         let width = high - low
         let tolerance = absoluteTolerance + relativeTolerance * abs(b.x)
-        if width <= tolerance || low.nextUp == high { return b.x }
+        if width <= tolerance || low.nextUp == high { return low...high }
 
         let distance = abs(b.x - previous.x)
         let limit = bisected ? distance : previousDistance
@@ -44,7 +44,7 @@ func brentRoot(
         }
         let sample = RootSample(x: x, y: try function(x))
         guard sample.y.isFinite else { throw PlanningError.noConvergence }
-        if sample.y == 0 { return x }
+        if sample.y == 0 { return x...x }
         previousDistance = distance
         previous = b
         if sample.y.sign == a.y.sign { a = sample } else { b = sample }
