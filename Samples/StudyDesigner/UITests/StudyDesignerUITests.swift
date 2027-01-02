@@ -11,6 +11,59 @@ final class StudyDesignerUITests: XCTestCase {
         #endif
     }
 
+    func testBuildAnUnfinishedGraph() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        press(app.buttons["planFromGraph"])
+        func newGraph() {
+            press(app.buttons["graphFile"])
+            #if os(macOS)
+                press(app.menuItems["New graph"])
+            #else
+                press(app.buttons["New graph"])
+            #endif
+        }
+        newGraph()
+        XCTAssertFalse(app.buttons["transferStudy"].isEnabled)
+        for name in ["Tutoring", "Score"] {
+            press(app.buttons["addVariable"])
+            if name == "Tutoring" {
+                press(app.buttons["applyGraphEdit"])
+                XCTAssertTrue(app.staticTexts["Enter a name for the variable."].waitForExistence(timeout: 5))
+                press(app.buttons["OK"])
+            }
+            let field = app.textFields["variableName"]
+            press(field)
+            field.typeText(name)
+            press(app.buttons["applyGraphEdit"])
+        }
+        press(app.buttons["addArrow"])
+        press(app.buttons["applyGraphEdit"])
+        XCTAssertTrue(app.buttons["arrow-0-1"].waitForExistence(timeout: 10))
+        press(app.buttons["undoGraph"])
+        XCTAssertTrue(app.buttons["arrow-0-1"].waitForNonExistence(timeout: 5))
+        press(app.buttons["redoGraph"])
+        XCTAssertTrue(app.buttons["arrow-0-1"].waitForExistence(timeout: 5))
+        press(app.buttons["arrow-0-1"])
+        press(app.buttons["reverseArrow"])
+        press(app.buttons["applyGraphEdit"])
+        XCTAssertTrue(app.buttons["arrow-1-0"].waitForExistence(timeout: 5))
+        press(app.buttons["undoGraph"])
+        newGraph()
+        press(app.buttons["Cancel"])
+        capture(app.windows.firstMatch, name: "Edit graph")
+        press(app.buttons["closeGraph"])
+        press(app.buttons["planFromGraph"])
+        press(app.buttons["Edit"])
+        XCTAssertTrue(app.buttons["arrow-0-1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["transferStudy"].isEnabled)
+        #if os(iOS)
+            press(app.buttons["saveGraph"])
+            XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 10))
+        #endif
+    }
+
     func testCompareTutoring() {
         continueAfterFailure = false
         let app = XCUIApplication()

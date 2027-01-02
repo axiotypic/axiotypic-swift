@@ -66,9 +66,9 @@ struct GraphEditor: Sendable {
         guard changed != inputs else { return }
         var selection = state.selection.kept(in: changed.graph)
         switch edit {
-        case .addVariable:
+        case .addVariable, .addNamedVariable:
             if let new = changed.graph.variables.last { selection = .variable(new.id) }
-        case .addArrow(let from, let to, _), .reconnect(_, _, let from, let to):
+        case .addArrow(let from, let to, _), .reconnect(_, _, let from, let to, _):
             selection = .arrow(from, to)
         case .reverse(let from, let to):
             selection = .arrow(to, from)

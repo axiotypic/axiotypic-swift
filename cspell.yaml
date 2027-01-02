@@ -25,6 +25,7 @@ overrides:
       - /<!-- BEGIN [\s\S]*<!-- END /g
 words:
   - atanh
+  - autocorrection
   - axiotypic
   - borderless
   - brentq
@@ -59,6 +60,7 @@ words:
   - onone
   - plusminus
   - quadpack
+  - readwrite
   - roundoff
   - scipy
   - sdkroot

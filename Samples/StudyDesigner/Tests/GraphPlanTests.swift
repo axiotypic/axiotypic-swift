@@ -149,6 +149,8 @@ struct GraphPlanTests {
         #expect(abs(try test.power(size: 4, effect: 0) - test.level) < 1e-12)
         #expect(abs(try test.power(size: 4, effect: 1000) - 0.91055735245429) < 1e-9)
         #expect(try test.findSize(target: 0.915, effect: 1000).size == 5)
+        #expect(abs(try test.power(size: 5, effect: 1000) - 0.999976465830177) < 1e-9)
+        #expect(try test.findSize(target: 0.92, effect: 1000).size == 5)
         let rule = try test.statistic(size: 4)
         #expect(abs(rule.density(rule.limit, shift: 1000) - 0.000303578098816) < 1e-12)
     }

@@ -24,6 +24,8 @@ struct StudyDesignerApp: App {
 
 struct StudyView: View {
     @State private var session = StudySession()
+    @State private var choosingGraph = false
+    @State private var graphDraft = GraphDraft()
     @State private var showingCode = false
     @State private var copied = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -36,7 +38,7 @@ struct StudyView: View {
                 if space.size.width >= 860 && !typeSize.isAccessibilitySize {
                     HStack(spacing: 0) {
                         ScrollView {
-                            StudyForm(inputs: $session.inputs)
+                            StudyForm(inputs: $session.inputs, choosingGraph: $choosingGraph)
                                 .padding(22)
                         }
                         .accessibilityLabel("Study inputs")
@@ -51,7 +53,7 @@ struct StudyView: View {
                 } else {
                     ScrollView {
                         VStack(spacing: 24) {
-                            StudyForm(inputs: $session.inputs)
+                            StudyForm(inputs: $session.inputs, choosingGraph: $choosingGraph)
                             Divider()
                             results(width: space.size.width - 32)
                         }
@@ -90,6 +92,9 @@ struct StudyView: View {
                 try? await Task.sleep(for: .seconds(2))
                 if !Task.isCancelled { copied = false }
             }
+        }
+        .sheet(isPresented: $choosingGraph) {
+            GraphPlanSheet(inputs: $session.inputs, draft: $graphDraft)
         }
         .sheet(isPresented: $showingCode) {
             if let page = session.page {
