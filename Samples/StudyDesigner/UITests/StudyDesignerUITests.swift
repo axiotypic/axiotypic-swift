@@ -64,6 +64,91 @@ final class StudyDesignerUITests: XCTestCase {
         #endif
     }
 
+    func testEditTheDrawing() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        press(app.buttons["planFromGraph"])
+        press(app.buttons["Graph"])
+        let distance = app.buttons["box-2"]
+        let practice = app.buttons["box-4"]
+        XCTAssertTrue(distance.waitForExistence(timeout: 10))
+        let origin = distance.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        func drag(_ start: XCUICoordinate, _ end: XCUICoordinate) {
+            #if os(macOS)
+                start.click(forDuration: 0.2, thenDragTo: end)
+            #else
+                start.press(forDuration: 0.2, thenDragTo: end)
+            #endif
+        }
+        let top = distance.frame.midY
+        drag(origin, origin.withOffset(CGVector(dx: 0, dy: 42)))
+        XCTAssertGreaterThan(distance.frame.midY, top + 20)
+        press(app.buttons["undoGraph"])
+        XCTAssertEqual(distance.frame.midY, top, accuracy: 2)
+        let edge = distance.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        drag(edge, practice.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        let effect = app.buttons["effect-2-4"]
+        XCTAssertTrue(effect.waitForExistence(timeout: 5))
+        capture(app.windows.firstMatch, name: "New arrow on the graph")
+        press(app.buttons["undoGraph"])
+        XCTAssertTrue(effect.waitForNonExistence(timeout: 5))
+        press(app.buttons["redoGraph"])
+        XCTAssertTrue(effect.waitForExistence(timeout: 5))
+        press(app.buttons["undoGraph"])
+
+        let direct = app.buttons["effect-3-5"]
+        press(direct)
+        let tail = app.buttons["box-3"].coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5))
+        drag(tail, distance.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        XCTAssertTrue(app.buttons["effect-2-5"].waitForExistence(timeout: 5))
+        XCTAssertFalse(direct.exists)
+        press(app.buttons["undoGraph"])
+        let head = app.buttons["box-5"].coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        drag(head, app.buttons["box-1"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        XCTAssertTrue(app.buttons["effect-3-1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(direct.exists)
+    }
+
+    func testGraphKeyboard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        press(app.buttons["planFromGraph"])
+        press(app.buttons["Graph"])
+        let distance = app.buttons["box-2"]
+        press(distance)
+        let y = distance.frame.midY
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertTrue(distance.isSelected)
+        XCTAssertGreaterThan(distance.frame.midY, y + 3)
+        app.typeKey(.tab, modifierFlags: [])
+        XCTAssertTrue(app.buttons["box-3"].wait(for: \.isSelected, toEqual: true, timeout: 4))
+        app.typeKey(.tab, modifierFlags: .shift)
+        XCTAssertTrue(distance.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        // Undo restores the selection that was active when the move began.
+        // The next key must act on that box, even if Tab moved focus elsewhere.
+        app.typeKey(.tab, modifierFlags: [])
+        XCTAssertTrue(app.buttons["box-3"].wait(for: \.isSelected, toEqual: true, timeout: 4))
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(distance.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        XCTAssertEqual(distance.frame.midY, y, accuracy: 2)
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertGreaterThan(distance.frame.midY, y + 3)
+        let effect = app.buttons["effect-3-5"]
+        press(effect)
+        XCTAssertTrue(effect.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        #if os(iOS)
+            app.typeKey("d", modifierFlags: [])
+        #else
+            app.typeKey(.delete, modifierFlags: [])
+        #endif
+        XCTAssertTrue(effect.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(distance.exists)
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(effect.waitForExistence(timeout: 5))
+    }
+
     func testCompareTutoring() {
         continueAfterFailure = false
         let app = XCUIApplication()

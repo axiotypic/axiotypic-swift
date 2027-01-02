@@ -171,9 +171,9 @@ struct StudyGraph: Equatable, Sendable {
         return next
     }
 
-    func arranged() -> Self {
+    func arranged(keepingHeight: Bool = false) -> Self {
         var result = self
-        result.lines = minimumLines
+        if !keepingHeight { result.lines = minimumLines }
         guard variables.count > 1 else { return result }
         for (row, indices) in rows.enumerated() {
             for (column, index) in indices.enumerated() {

@@ -75,15 +75,23 @@ struct GraphReferenceFileTests {
         for item in cases.valid {
             let data = Data(pad(item.text, to: item.paddedTo).utf8)
             let opened = try GraphFile.read(data)
+            var inputs = opened.inputs
+            // The older .NET fixture saved the first exposure. Reproduce that file only after
+            // an explicit choice. Remove this step when the shared cases include .NET #2560.
+            if item.name == "DAGitty with two exposures and a name in quotes", let chosen = item.saved?.cause {
+                #expect(inputs.problems == [.cause])
+                let variable = try #require(inputs.causeChoices.first { $0.name == chosen })
+                inputs = try inputs.applying(.cause(variable.id))
+            }
             #expect((opened.note != nil) == (item.isDagitty == true), "\(item.name)")
-            #expect(opened.inputs.problems.map(\.rawValue) == item.problems, "\(item.name)")
-            let saved = try GraphFile.write(opened.inputs)
+            #expect(inputs.problems.map(\.rawValue) == item.problems, "\(item.name)")
+            let saved = try GraphFile.write(inputs)
             let reopened = try GraphFile.read(saved)
-            #expect(reopened.inputs == opened.inputs, "\(item.name)")
+            #expect(reopened.inputs == inputs, "\(item.name)")
             #expect(try GraphFile.write(reopened.inputs) == saved)
 
             var expected = try item.saved ?? JSONDecoder().decode(SavedStudy.self, from: data)
-            let graph = opened.inputs.graph
+            let graph = inputs.graph
             try #require(expected.variables.count == graph.variables.count)
             for (index, actual) in graph.variables.enumerated() {
                 let variable = expected.variables[index]

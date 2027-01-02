@@ -36,6 +36,15 @@ struct CausalInputs: Equatable, Sendable {
         self.targetPercent = targetPercent?.isFinite == true ? targetPercent : nil
     }
 
+    var causeChoices: [GraphVariable] { choices(selected: cause, other: outcome) }
+    var outcomeChoices: [GraphVariable] { choices(selected: outcome, other: cause) }
+
+    private func choices(selected: Int?, other: Int?) -> [GraphVariable] {
+        graph.variables.filter {
+            ($0.isMeasured || $0.id == selected) && (selected != nil || $0.id != other)
+        }
+    }
+
     var problems: [Field] {
         var fields: [Field] = []
         if cause == nil { fields.append(.cause) }
