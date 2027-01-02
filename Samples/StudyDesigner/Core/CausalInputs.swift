@@ -102,7 +102,7 @@ struct CausalInputs: Equatable, Sendable {
             if outcome == id { outcome = nil }
             adjusted.remove(id)
         case .arrange:
-            variables = try graph.arranged()
+            return try replacing(graph: graph.arranged(), adjusted: adjusted)
         case .addArrow(let from, let to, let effect):
             arrows.append(GraphArrow(from: from, to: to, effect: effect))
         case .effect(let from, let to, let value):
@@ -133,7 +133,7 @@ struct CausalInputs: Equatable, Sendable {
         }
 
         return try Self(
-            graph: StudyGraph(variables: variables, arrows: arrows), cause: cause, outcome: outcome,
+            graph: StudyGraph(variables: variables, arrows: arrows, lines: graph.lines), cause: cause, outcome: outcome,
             adjusted: adjusted, people: people, targetPercent: targetPercent)
     }
 }

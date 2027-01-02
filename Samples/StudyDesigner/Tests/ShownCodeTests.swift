@@ -24,7 +24,11 @@
                 ] + sources, in: temporary)
 
             let planner = StudyPlanner()
+            let graph = try CausalInputs.tutoring().applying(.rename(3, "A | B <tag> \"text\" \\(gain)"))
+            let analysis = try await CausalAnalyst().analyze(graph)
+            let transferred = try #require(analysis.plan(from: StudyInputs()))
             for inputs in [
+                transferred,
                 StudyInputs(gain: "5"),
                 StudyInputs(design: .paired, claim: .gainOrLoss, gain: "1.234567", uncertain: false),
                 StudyInputs(design: .oneGroup, claim: .gainOrLoss, gain: "5", target: "98"),
@@ -32,13 +36,21 @@
             ] {
                 let request = try #require(inputs.request)
                 let page = try await planner.plan(request)
+                if inputs.design == .regression {
+                    for format in [ReportFormat.markdown, .html] {
+                        let report = page.report(format)
+                        #expect(report.contains("&lt;tag>") || report.contains("&lt;tag&gt;"))
+                    }
+                }
                 try page.code.write(
                     to: temporary.appendingPathComponent("main.swift"), atomically: true, encoding: .utf8)
+                let helper = repository.appendingPathComponent("Samples/StudyDesigner/Core/RegressionTest.swift")
+                let additional = inputs.design == .regression ? [helper.path] : []
                 try run(
                     compiler,
                     flags + [
                         "-I", ".", "-L", ".", "-lAxiotypicStatistics", "main.swift", "-o", "example",
-                    ], in: temporary)
+                    ] + additional, in: temporary)
                 let output = try run(temporary.appendingPathComponent("example"), [], in: temporary)
                 var expected = [
                     "Power \(page.result.power)", "Wrong-sign rate \(page.result.wrongSignRate)",
@@ -55,7 +67,7 @@
             }
         }
 
-        private func size(_ plan: PlannedSize) -> String {
+        private func size(_ plan: StudySize) -> String {
             switch plan.status {
             case .found: String(plan.size ?? 0)
             case .outOfReach: "Out of reach"

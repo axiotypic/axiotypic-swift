@@ -14,12 +14,12 @@ final class SizeCurve: Sendable {
     let upper: Int
     let points: [SizePoint]
 
-    init(upper: Int, evaluate: (Int) throws -> SizePoint) throws {
+    init(lower: Int, upper: Int, evaluate: (Int) throws -> SizePoint) throws {
         self.upper = upper
         var samples: [SizePoint] = []
         for i in 0..<80 {
             try Task.checkCancellation()
-            let size = 2 + Int((Double(upper - 2) * pow(Double(i) / 79, 1.7)).rounded())
+            let size = lower + Int((Double(upper - lower) * pow(Double(i) / 79, 1.7)).rounded())
             if samples.last?.size != size { samples.append(try evaluate(size)) }
         }
         points = samples
@@ -28,11 +28,11 @@ final class SizeCurve: Sendable {
 
 struct StudyPlan: Sendable {
     let request: PlanRequest
-    let result: PlannedTTestResult
+    let result: StudyResult
     let smallestGain: Double
     let success: Double?
-    let powerSize: PlannedSize
-    let successSize: PlannedSize?
+    let powerSize: StudySize
+    let successSize: StudySize?
     let sizeCurve: SizeCurve
     let comparisons: [SizePoint]
     let curves: StudyCurves
@@ -69,8 +69,8 @@ actor StudyPlanner {
         let result = try sameSize?.result ?? test.result(size: request.size, effect: a.gain)
         try Task.checkCancellation()
 
-        let powerSize: PlannedSize
-        let successSize: PlannedSize?
+        let powerSize: StudySize
+        let successSize: StudySize?
         if let previous, previous.request.target == request.target {
             powerSize = previous.powerSize
             successSize = previous.successSize
@@ -113,7 +113,7 @@ actor StudyPlanner {
         if let cached = previous?.sizeCurve, cached.upper == upper {
             sizeCurve = cached
         } else {
-            sizeCurve = try SizeCurve(upper: upper, evaluate: point)
+            sizeCurve = try SizeCurve(lower: a.smallestSize, upper: upper, evaluate: point)
         }
 
         // Include the exact chances for the selection and both recommendations.

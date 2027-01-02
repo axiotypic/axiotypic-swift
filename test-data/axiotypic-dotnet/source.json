@@ -1,6 +1,6 @@
 {
   "repository": "axiotypic/axiotypic-dotnet",
-  "commit": "9c2c12c01a303cb92f1e1659ce1a9cc34a3c068447135de76267228fb9ed7508",
+  "commit": "e923727896116c6e43b74b4d6d6a0b285a4eac09d7d692ed324fbe9df3081a08",
   "files": [
     "causal/test/Axiotypic.Causal.Tests/ReferenceValues/dagitty.json",
     "causal/test/Axiotypic.Causal.Tests/ReferenceValues/graphs.json",
@@ -14,15 +14,8 @@
     "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/linear_algebra.json",
     "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/noncentral_t.json",
     "numerics/test/Axiotypic.Numerics.Tests/ReferenceValues/root_finding.json",
+    "samples/StudyDesigner/test/StudyDesigner.Core.Tests/Causal/Fixtures/study-designer-files.json",
+    "samples/StudyDesigner/test/StudyDesigner.Core.Tests/Causal/Fixtures/study-designer-graphs.json",
     "samples/StudyDesigner/test/StudyDesigner.Core.Tests/Planning/study-designer-plans.json"
-  ],
-  "pinned": [
-    {
-      "commit": "8cbc46492b19fc04d21d8d33a9a201b4f962f6007ea553d3436386d09a266a90",
-      "files": [
-        "samples/StudyDesigner/test/StudyDesigner.Core.Tests/Causal/Fixtures/study-designer-files.json",
-        "samples/StudyDesigner/test/StudyDesigner.Core.Tests/Causal/Fixtures/study-designer-graphs.json"
-      ]
-    }
   ]
 }

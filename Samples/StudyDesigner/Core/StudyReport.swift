@@ -46,17 +46,36 @@ extension StudyPlan {
 
     func report(_ format: ReportFormat) -> String {
         let a = assumptions
-        let inputs = [
+        var inputs = [
             ["Design", a.design.name], ["Claim", a.claim.name],
             ["Expected gain", StudyText.points(a.gain)],
             [a.design.spreadLabel, StudyText.points(a.spread)],
             ["SD of plausible gains", a.gainSpread.map(StudyText.points) ?? "Fixed gain"],
             ["Significance level", StudyText.entered(a.level)], ["Planned size", sizeLabel], ["Target", targetLabel],
         ]
+        if let regression = a.regression {
+            inputs.append([
+                "Spread of the coefficient", "\(StudyText.entered(regression.spread)) times the SD of the outcome",
+            ])
+        }
         var sections = [
             format.heading(success == nil ? "Power and detectable gain" : "Power and assurance", level: 1),
             format.table(["Assumption", "Value"], inputs), format.heading("Results"),
         ]
+        if let regression = a.regression {
+            let description = regression.explanation
+            let text =
+                format == .html
+                ? description
+                : description.replacingOccurrences(of: "&", with: "&amp;")
+                    .replacingOccurrences(of: "<", with: "&lt;")
+                    .replacingOccurrences(of: "\\", with: "\\\\")
+                    .replacingOccurrences(of: "[", with: "\\[")
+                    .replacingOccurrences(of: "*", with: "\\*")
+                    .replacingOccurrences(of: "_", with: "\\_")
+                    .replacingOccurrences(of: "`", with: "\\`")
+            sections.insert(format.paragraph(text), at: 1)
+        }
         sections += notices.map(format.paragraph)
         sections.append(format.table(["Result", "Value", "Note"], metrics.map { [$0.label, $0.value, $0.detail] }))
         sections.append(format.table(["Test details", "Value"], details))
@@ -70,12 +89,30 @@ extension StudyPlan {
     // labels and values also let the tests run the program and compare it with the page.
     var code: String {
         let a = assumptions
+        let setup: String
+        let sizeType: String
+        if let regression = a.regression {
+            setup = """
+                // Include Samples/StudyDesigner/Core/RegressionTest.swift in this target.
+                // \(regression.explanation)
+                let test = RegressionTest(spread: \(a.spread) * \(regression.spread),
+                    adjusted: \(regression.adjusted.count), level: \(a.level), twoSided: \(a.twoSided))
+                """
+            sizeType = "StudySize"
+        } else if let design = a.design.testDesign {
+            setup = """
+                let test = try PlannedTTest(
+                    .\(design), standardDeviation: \(a.spread),
+                    alternative: .\(a.twoSided ? "twoSided" : "greater"), level: \(a.level))
+                """
+            sizeType = "PlannedSize"
+        } else {
+            return ""
+        }
         var swift = """
             import AxiotypicStatistics
 
-            let test = try PlannedTTest(
-                .\(a.design.testDesign), standardDeviation: \(a.spread),
-                alternative: .\(a.twoSided ? "twoSided" : "greater"), level: \(a.level))
+            \(setup)
             let size = \(request.size)
             let gain = \(a.gain)
             let target = \(request.target)
@@ -85,7 +122,7 @@ extension StudyPlan {
             print("Exaggeration", result.exaggeration)
             print("Smallest detectable gain", try test.findEffect(size: size, target: target))
 
-            func describe(_ plan: PlannedSize) -> String {
+            func describe(_ plan: \(sizeType)) -> String {
                 if let size = plan.size { return String(size) }
                 if plan.status == .outOfReach { return "Out of reach" }
                 return "Over " + String(plan.largestSize)

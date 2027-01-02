@@ -42,7 +42,12 @@ struct StudyGraph: Equatable, Sendable {
     private(set) var variables: [GraphVariable]
     let arrows: [GraphArrow]
 
-    init(variables: [GraphVariable], arrows: [GraphArrow]) throws {
+    // Removing a variable or arrow must not shrink the drawing until the next Arrange.
+    private(set) var lines = 0
+    private(set) var minimumLines = 0
+    private var rows: [[Int]] = []
+
+    init(variables: [GraphVariable], arrows: [GraphArrow], lines: Int = 0) throws {
         guard variables.count <= Self.mostVariables else { throw GraphProblem.tooManyVariables }
         var variables = variables
         var identifiers: Set<Int> = []
@@ -57,7 +62,11 @@ struct StudyGraph: Equatable, Sendable {
             else { throw GraphProblem.emptyName }
             let name = String(scalars[first...last])
             guard name.utf16.count <= 40 else { throw GraphProblem.longName }
-            guard !name.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
+            guard
+                !name.unicodeScalars.contains(where: {
+                    [.control, .lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory)
+                })
+            else {
                 throw GraphProblem.controlCharacter
             }
             guard names.insert(Self.nameKey(name)).inserted else { throw GraphProblem.duplicateName }
@@ -72,7 +81,22 @@ struct StudyGraph: Equatable, Sendable {
         self.variables = variables
         self.arrows = arrows
         do {
-            _ = try dag()
+            let graph = try dag()
+            var levels: [String: Int] = [:]
+            for name in graph.topologicalOrder {
+                let parents = try graph.parents(of: name)
+                levels[name] = (parents.compactMap { levels[$0] }.max() ?? 0) + 1
+            }
+            let depth = levels.values.max() ?? 0
+            // As in .NET, reserve room for rows of up to three variables, and for moving boxes.
+            minimumLines = max((variables.count + 2 * depth) / 3, 5 + min(3, max(0, variables.count - 7)))
+            self.lines = max(minimumLines, min(lines, Self.mostVariables))
+            for level in 1..<(depth + 1) {
+                let indices = variables.indices.filter { levels[String(variables[$0].id)] == level }
+                for start in stride(from: 0, to: indices.count, by: 3) {
+                    rows.append(Array(indices[start..<min(start + 3, indices.count)]))
+                }
+            }
         } catch CausalGraphError.cycle {
             throw GraphProblem.loop
         } catch CausalGraphError.duplicateArrow {
@@ -147,26 +171,15 @@ struct StudyGraph: Equatable, Sendable {
         return next
     }
 
-    // Longest distance from a root puts each variable below every cause. Center shorter
-    // rows. Positions depend on topology and declaration order, never on font metrics.
-    func arranged() throws -> [GraphVariable] {
-        guard variables.count > 1 else { return variables }
-        let graph = try dag()
-        var levels: [String: Int] = [:]
-        for name in graph.topologicalOrder {
-            let parents = try graph.parents(of: name)
-            levels[name] = (parents.compactMap { levels[$0] }.max() ?? -1) + 1
-        }
-        var result = variables
-        let rows = Dictionary(grouping: result.indices) { levels[String(result[$0].id), default: 0] }
-        let height = rows.keys.max() ?? 0
-        let width = rows.values.map(\.count).max() ?? 1
-        for (level, indices) in rows {
-            for (offset, index) in indices.enumerated() {
-                let column = Double(offset) + Double(width - indices.count) / 2
-                result[index].move(
-                    x: width == 1 ? 0.5 : column / Double(width - 1),
-                    y: height == 0 ? 0.5 : Double(level) / Double(height))
+    func arranged() -> Self {
+        var result = self
+        result.lines = minimumLines
+        guard variables.count > 1 else { return result }
+        for (row, indices) in rows.enumerated() {
+            for (column, index) in indices.enumerated() {
+                result.variables[index].move(
+                    x: indices.count == 1 ? 0.5 : Double(column) / Double(indices.count - 1),
+                    y: rows.count == 1 ? 0.5 : Double(row) / Double(rows.count - 1))
             }
         }
         return result

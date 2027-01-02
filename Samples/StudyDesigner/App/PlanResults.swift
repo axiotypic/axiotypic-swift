@@ -22,6 +22,9 @@ struct PlanResults: View {
                 Text("\(page.assumptions.design.name) · \(page.sizeLabel)")
                     .foregroundStyle(.secondary)
             }
+            if let regression = page.assumptions.regression {
+                Text(regression.explanation)
+            }
             ForEach(page.notices, id: \.self) { notice in
                 Label(notice, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.primary, .orange)

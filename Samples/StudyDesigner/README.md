@@ -32,10 +32,40 @@ Turn off **Uncertain gain** to see the smallest gain that would give the target 
 - Use **Copy report** to copy a Markdown or HTML report. **Show code** gives you Swift to run in a target
   that imports `AxiotypicStatistics`. Editing an input disables both actions until the next result is ready.
 
+## Plan a regression from a graph
+
+Choose **Plan from a graph**. Start with the tutoring example or open a Study Designer JSON file or
+a DAGitty text file. Select the measured variables to adjust for. The planner can use the selected
+analysis only if it estimates the total effect, the model has a positive spread and the absolute
+effect exceeds 1e-9. A different analysis may still work if adjustment does not.
+
+Choose **Plan this study** to transfer the regression, number of people and target. A gain is the
+improvement for one standard deviation more of the cause. The planner labels a decrease as a
+decrease and uses its positive magnitude. It keeps the score SD if it gives a valid gain, otherwise
+it uses 10 points. The test starts one-sided at 0.025. The planner keeps **Uncertain gain** on or off
+and sets the SD of plausible gains to half the gain, with a minimum of 1e-9 points.
+
+In the tutoring example, adjust for prior grade and exam version. With a score SD of 10 the gain is
+2 points. At 150 people, power is 85.1%. The study needs 132 people for 80% power or 230 for an 80%
+chance of success with a gain SD of 1 point. Adjusting for prior grade alone needs 178 for 80% power.
+
+The cause varies more in some studies than in others. The planner assumes normally distributed
+variables and averages power over this variation. The standard error shown is the square root of
+the mean squared standard error. The estimates chart uses it to put the test statistic in points.
+The .NET sample uses a fixed set of angles to average regression power. For small studies at strict
+significance levels, the chance of detection can change sharply between those angles. Swift takes
+more samples near that change. At level 0.000001 with four people, no adjustments and a gain 1,000
+times the coefficient spread, this gives 91.1% power instead of 92.1%. The
+[regression tests](Tests/GraphPlanTests.swift) check this case against an independent calculation
+and check the shared .NET cases at their original tolerances.
+
+For the regression example in **Show code**, include [RegressionTest.swift](Core/RegressionTest.swift)
+in the same target as the code.
+
 ## Edit a causal graph in the core
 
 The [graph editor](Core/GraphEditor.swift) and [file reader](Core/GraphFile.swift) run without a window.
-The SwiftUI screen covers the planner. The examples below run in the sample's core.
+The SwiftUI app lets you choose adjustments. The examples below edit the graph in the core.
 
 ```swift
 import Foundation
@@ -50,7 +80,8 @@ let saved = try GraphFile.write(editor.inputs)
 DAGitty files specify arrows but omit effects. Show `opened.note` to explain why each effect starts
 at 0.2. If a file names several exposures or outcomes, the editor uses the first of each in variable
 order. The editor fits a complete set of coordinates to the page. If any are missing, it arranges all
-variables in rows, with each effect below its causes.
+variables in rows of up to three, with each effect below its causes. The optional `lines` field keeps
+extra height after a removal until the next arrangement.
 
 The editor reads and writes version 1 of the .NET app's `study-designer-causal-graph` JSON format.
 An unfinished question can be saved. Check `inputs.problems` before running an analysis. Files can

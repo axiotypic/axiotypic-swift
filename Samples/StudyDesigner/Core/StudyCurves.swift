@@ -15,13 +15,24 @@ struct EstimateCurve: Sendable {
     let gainChance: Double
     let lossChance: Double
 
-    init(_ result: PlannedTTestResult, gain: Double, twoSided: Bool) throws {
+    init(_ result: StudyResult, gain: Double, test: StudyTest, twoSided: Bool) throws {
         let scale = result.standardError
-        let distribution = try NoncentralStudentTDistribution(
-            degreesOfFreedom: result.degreesOfFreedom, noncentrality: gain / scale)
         let cutoff = result.criticalEstimate
-        gainChance = distribution.upperProbability(cutoff / scale)
-        lossChance = twoSided ? distribution.cumulativeProbability(-cutoff / scale) : 0
+        let height: (Double) -> Double
+        switch test {
+        case .means:
+            let distribution = try NoncentralStudentTDistribution(
+                degreesOfFreedom: result.degreesOfFreedom, noncentrality: gain / scale)
+            gainChance = distribution.upperProbability(cutoff / scale)
+            lossChance = twoSided ? distribution.cumulativeProbability(-cutoff / scale) : 0
+            height = distribution.density
+        case .regression(let regression):
+            let rule = try regression.statistic(size: result.size)
+            let shift = gain / regression.spread
+            gainChance = rule.tail(shift)
+            lossChance = twoSided ? rule.tail(-shift) : 0
+            height = { rule.density($0, shift: shift) }
+        }
 
         // The mode lies between zero and the shift. Sample each curve on its own
         // scale so even a narrow peak far from zero has enough points.
@@ -30,21 +41,21 @@ struct EstimateCurve: Sendable {
         for _ in 0..<40 where left < right {
             let third = (right - left) / 3
             // If both densities underflow to zero, keep the side near the true gain.
-            if distribution.density(left + third) <= distribution.density(right - third) {
+            if height(left + third) <= height(right - third) {
                 left += third
             } else {
                 right -= third
             }
         }
         let peak = (left + right) / 2
-        let threshold = 0.001 * distribution.density(peak)
+        let threshold = 0.001 * height(peak)
         func end(_ side: Double) -> Double {
             var distance = 1.0
-            while distribution.density(peak + side * distance) > threshold { distance *= 2 }
+            while height(peak + side * distance) > threshold { distance *= 2 }
             var near = 0.0
             for _ in 0..<22 {
                 let middle = (near + distance) / 2
-                if distribution.density(peak + side * middle) > threshold {
+                if height(peak + side * middle) > threshold {
                     near = middle
                 } else {
                     distance = middle
@@ -58,7 +69,7 @@ struct EstimateCurve: Sendable {
         let grid = samples(first, last, intervals: 360, including: limits)
         density = try grid.map { x in
             try Task.checkCancellation()
-            return Point(x: x, y: distribution.density(x / scale) / scale)
+            return Point(x: x, y: height(x / scale) / scale)
         }
         // Separate area series end exactly at the threshold. Never connect across the middle.
         gains = density.filter { $0.x >= cutoff }
@@ -82,14 +93,14 @@ final class StudyCurves: Sendable {
     let sensitivity: [Sensitivity]
     let powerWithLargerSpread: Double
 
-    init(_ a: Assumptions, result: PlannedTTestResult, gains: NormalDistribution?) throws {
+    init(_ a: Assumptions, result: StudyResult, gains: NormalDistribution?) throws {
         let size = result.size
-        baseline = try EstimateCurve(result, gain: 0, twoSided: a.twoSided)
-        expected = try EstimateCurve(result, gain: a.gain, twoSided: a.twoSided)
+        let test = try a.test()
+        baseline = try EstimateCurve(result, gain: 0, test: test, twoSided: a.twoSided)
+        expected = try EstimateCurve(result, gain: a.gain, test: test, twoSided: a.twoSided)
         if let gains {
             let reach = 3.4 * gains.standardDeviation
-            let gainTest = try PlannedTTest(
-                a.design.testDesign, standardDeviation: a.spread, alternative: .greater, level: a.gainLevel)
+            let gainTest = try a.test(gainsOnly: true)
             // In large studies power can rise from near zero to near one between
             // adjacent samples of the gain distribution. Resolve that rise separately.
             let cutoff = result.criticalEstimate
@@ -121,7 +132,7 @@ final class StudyCurves: Sendable {
             try Task.checkCancellation()
             return try Sensitivity(
                 gain: gain, lower: narrower.power(size: size, effect: gain),
-                planned: result.test.power(size: size, effect: gain), higher: wider.power(size: size, effect: gain))
+                planned: test.power(size: size, effect: gain), higher: wider.power(size: size, effect: gain))
         }
     }
 }
