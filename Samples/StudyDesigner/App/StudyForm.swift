@@ -11,8 +11,7 @@ struct StudyForm: View {
         VStack(alignment: .leading, spacing: 16) {
             section("Study design", symbol: "person.2")
             Picker("Design", selection: $inputs.design) {
-                ForEach(StudyDesign.allCases.filter { $0 != .regression || inputs.regression != nil }, id: \.self) {
-                    design in
+                ForEach(inputs.availableDesigns, id: \.self) { design in
                     Text(design.name).tag(design)
                 }
             }

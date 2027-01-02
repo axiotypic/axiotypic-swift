@@ -63,6 +63,11 @@ struct StudyInputs: Equatable, Sendable {
     var size = "64"
     var target = "80"
 
+    // Switching designs keeps the graph snapshot. Only regression uses it in a calculation.
+    var availableDesigns: [StudyDesign] {
+        StudyDesign.allCases.filter { $0 != .regression || regression != nil }
+    }
+
     private func number(_ text: String) -> Double? {
         var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if Locale.current.decimalSeparator == "," { value = value.replacingOccurrences(of: ",", with: ".") }

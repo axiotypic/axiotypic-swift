@@ -149,6 +149,62 @@ final class StudyDesignerUITests: XCTestCase {
         XCTAssertTrue(effect.waitForExistence(timeout: 5))
     }
 
+    func testFrontDoorThroughPractice() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        press(app.buttons["planFromGraph"])
+        let transfer = app.buttons["transferStudy"]
+        XCTAssertTrue(transfer.wait(for: \.isEnabled, toEqual: true, timeout: 30))
+        // Leave Practice as the only path from tutoring to score.
+        press(app.buttons["Graph"])
+        press(app.buttons["effect-3-5"])
+        press(app.buttons["removeSelection"])
+        press(app.buttons["Study"])
+        #if os(iOS)
+            func reveal(_ element: XCUIElement) {
+                for _ in 0..<4 {
+                    if element.exists && element.isHittable { return }
+                    app.swipeUp()
+                }
+                XCTAssertTrue(element.isHittable)
+            }
+            let disclosure = app.buttons["Measured variables"]
+            reveal(disclosure)
+            press(disclosure)
+            let grade = app.switches["measured-0"].firstMatch
+            reveal(grade)
+            grade.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+                .withOffset(CGVector(dx: -36, dy: 0)).tap()
+            XCTAssertTrue(transfer.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+        #else
+            press(app.disclosureTriangles["Measured variables"])
+            press(app.checkBoxes["measured-0"])
+        #endif
+        press(app.buttons["Compare"])
+        let estimate = app.staticTexts["frontDoorEstimate"]
+        XCTAssertTrue(estimate.waitForExistence(timeout: 10))
+        XCTAssertTrue(estimate.label.contains("0.08"))
+        XCTAssertFalse(transfer.isEnabled)
+        capture(app.windows.firstMatch, name: "Front-door analysis through practice")
+
+        // The structure still permits this analysis, but no data can have these effects.
+        press(app.buttons["Graph"])
+        press(app.buttons["effect-3-4"])
+        press(app.buttons["editSelection"])
+        let effect = app.textFields["arrowEffect"]
+        press(effect)
+        effect.typeKey("a", modifierFlags: .command)
+        effect.typeText("1")
+        press(app.buttons["applyGraphEdit"])
+        press(app.buttons["Compare"])
+        let warning = app.staticTexts["effectWarning"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 10))
+        XCTAssertTrue(warning.label.contains("Practice"))
+        XCTAssertFalse(estimate.exists)
+        XCTAssertFalse(transfer.isEnabled)
+    }
+
     func testCompareTutoring() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -183,8 +239,9 @@ final class StudyDesignerUITests: XCTestCase {
         XCTAssertTrue(transfer.wait(for: \.isEnabled, toEqual: true, timeout: 30))
         let people = app.textFields["graphPeople"]
         press(people)
-        people.typeText("9999")
-        XCTAssertFalse(transfer.isEnabled)
+        // Exceed 100,000 whether the field selects the current size or places the cursor.
+        people.typeText("999999")
+        XCTAssertTrue(transfer.wait(for: \.isEnabled, toEqual: false, timeout: 5))
         people.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
         XCTAssertTrue(transfer.wait(for: \.isEnabled, toEqual: true, timeout: 30))
     }
@@ -211,6 +268,20 @@ final class StudyDesignerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["showCode"].wait(for: \.isEnabled, toEqual: true, timeout: 60))
         XCTAssertEqual(app.textFields["size"].value as? String, "150")
         XCTAssertEqual(app.textFields["gain"].value as? String, "2.0")
+        for design in ["Paired measurements", "Regression"] {
+            #if os(macOS)
+                press(app.popUpButtons["design"])
+                press(app.menuItems[design])
+            #else
+                press(app.buttons["design"])
+                press(app.buttons[design])
+            #endif
+            XCTAssertEqual(app.textFields["size"].value as? String, "150")
+            XCTAssertEqual(app.textFields["gain"].value as? String, "2.0")
+        }
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'in Score' AND label CONTAINS 'Tutoring'"))
+                .firstMatch.waitForExistence(timeout: 5))
     }
 
     func testEnterGainAndInspectCode() throws {

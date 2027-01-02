@@ -120,6 +120,43 @@ struct GraphPlanTests {
         #expect(count == 10)
     }
 
+    @Test func switchingDesignsKeepsTheGraphAndSharesTheLatestValues() async throws {
+        var form = StudyInputs(
+            design: .paired, claim: .gainOrLoss, gain: "6", spread: "15", uncertain: false, level: "0.05", size: "77",
+            target: "90")
+        #expect(form.availableDesigns == [.twoGroups, .paired, .oneGroup])
+        let tutoring = try await CausalAnalyst().analyze(.tutoring())
+        form = try #require(tutoring.plan(from: form))
+        let regression = try #require(form.regression)
+        #expect(form.availableDesigns == [.twoGroups, .paired, .oneGroup, .regression])
+        #expect(form.claim == .gainOnly && form.level == "0.025")
+        #expect(form.request?.size == 150 && form.request?.targetPercent == 80)
+        form.design = .paired
+        let paired = try #require(form.request)
+        #expect(paired.assumptions.regression == nil)
+        #expect(paired.assumptions.gain == 3 && paired.assumptions.spread == 15)
+        #expect(paired.assumptions.gainSpread == nil)
+        form.gain = "4"
+        form.spread = "12"
+        form.uncertain = true
+        form.gainSpread = "1.5"
+        form.claim = .gainOrLoss
+        form.level = "0.05"
+        form.size = "180"
+        form.target = "85"
+        form.design = .regression
+        let returned = try #require(form.request)
+        #expect(returned.assumptions.regression == regression)
+        #expect(returned.assumptions.gain == 4 && returned.assumptions.spread == 12)
+        #expect(returned.assumptions.gainSpread == 1.5 && returned.assumptions.claim == .gainOrLoss)
+        #expect(returned.assumptions.level == 0.05 && returned.size == 180 && returned.targetPercent == 85)
+        form.size = ""
+        form.design = .twoGroups
+        #expect(form.request == nil && form.size.isEmpty)
+        form.design = .regression
+        #expect(form.request == nil && form.regression == regression)
+    }
+
     // Independent SciPy values from StudyDesigner.Core.Tests/StudyPlannerTests.cs.
     @Test func regressionAfterEditingTheSizeAndClaim() async throws {
         let analysis = try await CausalAnalyst().analyze(.tutoring())

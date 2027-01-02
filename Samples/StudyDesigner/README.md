@@ -89,6 +89,24 @@ The **Edit** tab offers the same changes to variables and arrows without draggin
   **Undo** restores the previous design. The app does not check whether random assignment is
   practical or ethical.
 
+### Try a front-door analysis
+
+1. In the tutoring example, remove the direct arrow from Tutoring to Score on **Graph**.
+2. On **Study**, expand **Measured variables** and turn off Prior grade. Grade affects both
+   tutoring and score. Without it, no choice of measured variables removes the bias by adjustment.
+3. Open **Compare**. The only effect of tutoring on score now passes through Practice. The first
+   regression predicts practice from tutoring. The second predicts score from tutoring and practice.
+   Multiply the tutoring coefficient in the first (0.4) by the practice coefficient in the second (0.2).
+   The total effect is 0.08 standard deviations of score per standard deviation of tutoring.
+
+This conclusion depends on the missing arrows. A direct effect of tutoring on score or an omitted
+common cause of practice and score could invalidate it. Restore the direct arrow to see the difference.
+With several intermediate variables, the app adds the products for all of them. Other variables may
+be needed in the last regression. This method gives no sample size or transfer to the planner.
+You can still explore changes to the study design.
+
+### Transfer a regression
+
 The planner can use the selected analysis only if it estimates the total effect, the model has a
 positive spread and the absolute effect exceeds 1e-9. A different analysis may still work if
 adjustment does not.
@@ -98,6 +116,10 @@ improvement for one standard deviation more of the cause. The planner labels a d
 decrease and uses its positive magnitude. It keeps the score SD if it gives a valid gain, otherwise
 it uses 10 points. The test starts one-sided at 0.025. The planner keeps **Uncertain gain** on or off
 and sets the SD of plausible gains to half the gain, with a minimum of 1e-9 points.
+
+Once you transfer a regression, you can switch to a study of means and back using **Design**.
+The planner keeps the latest shared values, including the gain, spread, uncertainty, test settings,
+size and target. Only the regression uses the cause, outcome and adjustment variables from the graph.
 
 In the tutoring example, adjust for prior grade and exam version. With a score SD of 10 the gain is
 2 points. At 150 people, power is 85.1%. The study needs 132 people for 80% power or 230 for an 80%

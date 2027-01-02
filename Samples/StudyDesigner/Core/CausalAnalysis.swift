@@ -10,11 +10,19 @@ struct CausalAnalysis: Sendable {
     let current: CausalChoice
     let choices: [CausalChoice]
     let choiceCount: Int
+    // Whether any measured adjustment works. A front-door analysis is a separate option.
     let hasAnswer: Bool
     let obstacle: ChoiceFault?
+    let frontDoor: FrontDoorAnalysis?
     var remedies: [Remedy]
     let predictions: [Prediction]
     let hasAllPredictions: Bool
+
+    var effectWarning: String? {
+        guard let impossible else { return nil }
+        let variable = inputs.graph.name(impossible.variable)
+        return "The effects explain more than 99.9% of the variation in \(variable). Check the arrow effects on Edit."
+    }
 
     var hasAllChoices: Bool { choices.count == choiceCount }
     var best: CausalChoice? { choices.first(where: \.isValid) }
