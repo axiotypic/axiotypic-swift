@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StudyForm: View {
     @Binding var inputs: StudyInputs
+    @State private var choosingGraph = false
     @FocusState private var focused: StudyInputs.Field?
     @Namespace private var labels
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -10,13 +11,23 @@ struct StudyForm: View {
         VStack(alignment: .leading, spacing: 16) {
             section("Study design", symbol: "person.2")
             Picker("Design", selection: $inputs.design) {
-                ForEach(StudyDesign.allCases, id: \.self) { design in
+                ForEach(StudyDesign.allCases.filter { $0 != .regression || inputs.regression != nil }, id: \.self) {
+                    design in
                     Text(design.name).tag(design)
                 }
             }
             .pickerStyle(.menu)
             .accessibilityIdentifier("design")
             .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Plan from a graph…") {
+                focused = nil
+                choosingGraph = true
+            }
+            .accessibilityIdentifier("planFromGraph")
+            .sheet(isPresented: $choosingGraph) { GraphPlanSheet(inputs: $inputs) }
+            if inputs.design == .regression, let regression = inputs.regression {
+                Text(regression.explanation).font(.callout)
+            }
             input(.size, inputs.design.unit.capitalizedFirst, $inputs.size)
             input(.spread, inputs.design.spreadLabel, $inputs.spread)
             Divider()

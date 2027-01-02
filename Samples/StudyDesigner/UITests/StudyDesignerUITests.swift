@@ -2,6 +2,30 @@ import XCTest
 
 @MainActor
 final class StudyDesignerUITests: XCTestCase {
+    func testPlanFromTutoring() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let open = app.buttons["planFromGraph"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        #if os(macOS)
+            open.click()
+        #else
+            open.tap()
+        #endif
+        let transfer = app.buttons["transferStudy"]
+        XCTAssertTrue(transfer.waitForExistence(timeout: 10))
+        XCTAssertTrue(transfer.wait(for: \.isEnabled, toEqual: true, timeout: 30))
+        #if os(macOS)
+            transfer.click()
+        #else
+            transfer.tap()
+        #endif
+        XCTAssertTrue(app.buttons["showCode"].wait(for: \.isEnabled, toEqual: true, timeout: 60))
+        XCTAssertEqual(app.textFields["size"].value as? String, "150")
+        XCTAssertEqual(app.textFields["gain"].value as? String, "2.0")
+    }
+
     func testEnterGainAndInspectCode() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

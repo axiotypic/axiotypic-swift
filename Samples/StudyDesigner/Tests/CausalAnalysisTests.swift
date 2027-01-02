@@ -19,7 +19,7 @@ struct CausalAnalysisTests {
         let best = try #require(analysis.best)
         #expect(best.adjusted == [0, 1])
         #expect(best.peopleNeeded == 132)
-        #expect(abs(try #require(best.power) - 0.8513043590) < 1e-9)
+        #expect(abs(try #require(best.power) - 0.8511812558921722) < 1e-9)
         let grade = try #require(analysis.choices.first { $0.adjusted == [0] })
         #expect(grade.peopleNeeded == 178)
         let none = try #require(analysis.choices.first { $0.adjusted.isEmpty })
@@ -111,14 +111,23 @@ struct CausalAnalysisTests {
     }
 
     @Test func searchChecksBothEndpointsAndDirection() throws {
-        let strong = RegressionTest(spread: 0.03, adjusted: 3, effect: -1)
-        #expect(try strong.size(for: 0.8) == 7)
-        let positive = RegressionTest(spread: 1, adjusted: 2, effect: 0.005)
-        let negative = RegressionTest(spread: 1, adjusted: 2, effect: -0.005)
-        let target = try positive.power(size: 100_000)
-        #expect(try negative.power(size: 100_000) == target)
-        #expect(try positive.size(for: target) == 100_000)
-        #expect(try positive.size(for: target.nextUp) == nil)
+        let strong = RegressionTest(spread: 0.03, adjusted: 3)
+        #expect(try strong.findSize(target: 0.8, effect: 1).size == 7)
+        let test = RegressionTest(spread: 1, adjusted: 2)
+        let target = try test.power(size: 100_000, effect: 0.005)
+        #expect(try test.findSize(target: target, effect: 0.005, largestSize: 100_000).size == 100_000)
+        #expect(try test.findSize(target: target.nextUp, effect: 0.005, largestSize: 100_000).size == nil)
+    }
+
+    @Test func randomizedPathsStillCancel() async throws {
+        let inputs = try study("U [latent] U -> {T Y} T -> M -> Y T -> Y")
+            .applying(.effect(0, 3, 0.3)).applying(.effect(3, 1, 0.3)).applying(.effect(0, 1, -0.09))
+        let analyst = CausalAnalyst()
+        let original = try await analyst.analyze(inputs)
+        let random = try #require(original.remedies.first { $0.isRandom })
+        let changed = try await analyst.analyze(random.inputs)
+        #expect(abs(try #require(changed.effect)) < 1e-15)
+        #expect(changed.current.noSize == .noEffect)
     }
 
     @Test func hiddenCausesAndMovedRemedies() async throws {

@@ -24,7 +24,7 @@ actor CausalAnalyst {
                     variables[i].x = inputs.graph.variables[i].x
                     variables[i].y = inputs.graph.variables[i].y
                 }
-                let graph = try StudyGraph(variables: variables, arrows: remedy.graph.arrows)
+                let graph = try StudyGraph(variables: variables, arrows: remedy.graph.arrows, lines: inputs.graph.lines)
                 cached.remedies[index].inputs = try remedy.replacing(graph: graph, adjusted: remedy.adjusted)
             }
             result = cached
@@ -133,12 +133,14 @@ private struct Study {
         guard let model else { return choice }
 
         let (effect, spread) = try model.regress(cause: cause, outcome: outcome, adjusted: adjusted)
-        let test = RegressionTest(spread: spread, adjusted: adjusted.count, effect: effect)
+        let test = RegressionTest(spread: spread, adjusted: adjusted.count, level: CausalInputs.level)
         choice.finds = effect
         choice.spread = spread
-        choice.power = try test.power(size: people)
+        choice.power = try test.power(size: people, effect: abs(effect))
         if check.isValid && abs(effect) > CausalAnalyst.smallestEffect {
-            choice.peopleNeeded = try test.size(for: target)
+            choice.peopleNeeded = try test.findSize(
+                target: target, effect: abs(effect), largestSize: CausalInputs.mostPeople
+            ).size
         }
         return choice
     }
@@ -150,7 +152,7 @@ private struct Study {
             for i in variables.indices where ids.contains(variables[i].id) {
                 variables[i].isMeasured = true
             }
-            return try StudyGraph(variables: variables, arrows: inputs.graph.arrows)
+            return try StudyGraph(variables: variables, arrows: inputs.graph.arrows, lines: inputs.graph.lines)
         }
         var result = try hidden.compactMap { try remedy(measure([$0]), measured: $0, random: false) }
         if result.isEmpty, hidden.count > 1, let all = try remedy(measure(hidden), measured: nil, random: false) {

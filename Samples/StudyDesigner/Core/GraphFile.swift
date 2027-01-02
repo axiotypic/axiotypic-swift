@@ -28,6 +28,7 @@ enum GraphFile {
         let outcome: String?
         let people: Double?
         let targetPercent: Double?
+        let lines: Int32?
     }
 
     private struct Variable: Codable {
@@ -55,7 +56,8 @@ enum GraphFile {
             arrows: try graph.arrows.map { try Arrow(from: name($0.from), to: name($0.to), effect: $0.effect) },
             adjusted: graph.variables.filter { inputs.adjusted.contains($0.id) }.map(\.name),
             cause: try inputs.cause.map(name), outcome: try inputs.outcome.map(name),
-            people: inputs.people, targetPercent: inputs.targetPercent)
+            people: inputs.people, targetPercent: inputs.targetPercent,
+            lines: graph.lines > graph.minimumLines ? Int32(graph.lines) : nil)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(study)
@@ -109,7 +111,7 @@ enum GraphFile {
         }
         let arrows = try study.arrows.map { try GraphArrow(from: id($0.from), to: id($0.to), effect: $0.effect) }
         return try CausalInputs(
-            graph: StudyGraph(variables: variables, arrows: arrows),
+            graph: StudyGraph(variables: variables, arrows: arrows, lines: Int(study.lines ?? 0)),
             cause: study.cause.map(id), outcome: study.outcome.map(id), adjusted: Set(study.adjusted.map(id)),
             people: study.people, targetPercent: study.targetPercent)
     }
@@ -155,6 +157,7 @@ enum GraphFile {
     private static func checkKeys(_ data: Data) throws {
         let root: Set<String> = [
             "format", "version", "variables", "arrows", "adjusted", "cause", "outcome", "people", "targetPercent",
+            "lines",
         ]
         let children: [String: Set<String>] = [
             "variables": ["name", "isMeasured", "x", "y"], "arrows": ["from", "to", "effect"],
@@ -198,7 +201,7 @@ enum GraphFile {
                 }
             case UInt8(ascii: "."), UInt8(ascii: "E"), UInt8(ascii: "e"):
                 // JSONDecoder also accepts a floating-point spelling of an integer.
-                if field == "version" { throw GraphProblem.notAGraph }
+                if field == "version" || field == "lines" { throw GraphProblem.notAGraph }
             default: break
             }
             afterComma = token == UInt8(ascii: ",")

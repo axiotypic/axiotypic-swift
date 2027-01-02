@@ -33,7 +33,7 @@ enum StudyText {
         return p.formatted(.percent.locale(locale).precision(.fractionLength(1...digits)))
     }
 
-    static func size(_ result: PlannedSize) -> String {
+    static func size(_ result: StudySize) -> String {
         if let size = result.size { return count(size) }
         return result.status == .outOfReach ? "No size" : "Over " + count(result.largestSize)
     }
@@ -115,6 +115,10 @@ extension StudyPlan {
         text += ". At the expected gain, \(Text.percent(curves.expected.gainChance)) of studies find a gain"
         if assumptions.twoSided { text += " and \(Text.percent(curves.expected.lossChance)) find a loss" }
         text += ". With no true difference, \(Text.percent(assumptions.level)) find a significant result."
+        if assumptions.regression != nil {
+            return text
+                + " Power accounts for how much the cause varies across studies. The chart uses the planned standard error to show estimates in points."
+        }
         return text + " Estimates are scaled to the planned spread."
     }
 

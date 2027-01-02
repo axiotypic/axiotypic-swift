@@ -147,6 +147,24 @@ struct GraphEditorTests {
         #expect(page.selection == .none && page.inputs.problems == [.cause, .outcome])
     }
 
+    @Test func removingBoxesKeepsTheDrawingUntilArrange() throws {
+        let graph = try GraphFile.read(Data("dag { A -> B -> C -> D -> E -> F -> G -> H -> I }".utf8)).inputs
+        var editor = GraphEditor(graph)
+        #expect(graph.graph.lines == 9)
+        try editor.edit(.removeVariable(4))
+        try editor.edit(.removeArrow(0, 1))
+        #expect(editor.inputs.graph.lines == 9)
+        let saved = try GraphFile.write(editor.inputs)
+        #expect(String(decoding: saved, as: UTF8.self).contains("\"lines\""))
+        #expect(try GraphFile.read(saved).inputs.graph.lines == 9)
+        try editor.edit(.arrange)
+        #expect(editor.inputs.graph.lines == 6)
+        let compact = try GraphFile.write(editor.inputs)
+        #expect(!String(decoding: compact, as: UTF8.self).contains("\"lines\""))
+        editor.undo()
+        #expect(editor.inputs.graph.lines == 9)
+    }
+
     @Test func everyVariableFitsAndHasADistinctName() throws {
         var page = try GraphEditor(CausalInputs(graph: StudyGraph(variables: [], arrows: [])))
         for id in 0..<15 {
@@ -164,8 +182,13 @@ struct GraphEditorTests {
         try page.edit(.arrange)
         let variables = page.inputs.graph.variables
         #expect(variables[0].y == 0)
-        #expect(variables.dropFirst().allSatisfy { $0.y == 1 })
-        #expect(Set(variables.dropFirst().map(\.x)).count == 14)
+        #expect(variables.dropFirst().allSatisfy { $0.y > 0 })
+        let rows = Dictionary(grouping: variables, by: \.y)
+        #expect(rows.count == 6)
+        for row in rows.values {
+            #expect(row.count <= 3)
+            #expect(Set(row.map(\.x)).count == row.count)
+        }
         #expect(page.inputs.hasSameResults(as: original))
     }
 }

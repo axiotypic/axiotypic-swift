@@ -115,10 +115,11 @@ struct LinearModel {
         var arrows: [GraphArrow] = []
         for var arrow in graph.arrows where arrow.to != cause {
             let effect = try arrow.effect * spreads[index(arrow.from)] / spreads[index(arrow.to)]
-            arrow.effect = (effect * 1e6).rounded(.toNearestOrEven) / 1e6
+            // Round only for display. Two paths can otherwise leave a false effect.
+            arrow.effect = effect
             guard abs(arrow.effect) <= StudyGraph.largestEffect else { return nil }
             arrows.append(arrow)
         }
-        return try StudyGraph(variables: graph.variables, arrows: arrows)
+        return try StudyGraph(variables: graph.variables, arrows: arrows, lines: graph.lines)
     }
 }

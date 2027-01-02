@@ -41,6 +41,18 @@ struct GraphFileTests {
         #expect(throws: GraphFileError(problem: .notAGraph)) { try GraphFile.read(Data([0xFF])) }
     }
 
+    @Test func drawingHeightRequiresAnInteger() throws {
+        let study =
+            #"{"format":"study-designer-causal-graph","version":1,"variables":[],"arrows":[],"adjusted":[],"lines":8}"#
+        for value in ["8.0", "8e0", "2147483648"] {
+            let invalid = study.replacingOccurrences(of: ":8}", with: ":\(value)}")
+            #expect(throws: GraphFileError(problem: .notAGraph)) { try GraphFile.read(Data(invalid.utf8)) }
+        }
+        #expect(try GraphFile.read(Data(study.utf8)).inputs.graph.lines == 8)
+        let large = study.replacingOccurrences(of: ":8}", with: ":100}")
+        #expect(try GraphFile.read(Data(large.utf8)).inputs.graph.lines == StudyGraph.mostVariables)
+    }
+
     @Test func escapedKeysAndPunctuationInNames() throws {
         let study = #"{"format":"study-designer-causal-graph","version":1,"variables":[],"arrows":[],"adjusted":[]}"#
         let escaped = #""\u0076\u0065\u0072\u0073\u0069\u006f\u006e":1,"version":1"#

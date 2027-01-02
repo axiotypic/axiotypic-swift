@@ -4,13 +4,14 @@ import AxiotypicStatistics
 import Foundation
 
 enum StudyDesign: String, CaseIterable, Sendable {
-    case twoGroups, paired, oneGroup
+    case twoGroups, paired, oneGroup, regression
 
     var name: String {
         switch self {
         case .twoGroups: "Two independent groups"
         case .paired: "Paired measurements"
         case .oneGroup: "One group"
+        case .regression: "Regression"
         }
     }
 
@@ -18,17 +19,24 @@ enum StudyDesign: String, CaseIterable, Sendable {
         switch self {
         case .twoGroups: "people per group"
         case .paired: "pairs"
-        case .oneGroup: "people"
+        case .oneGroup, .regression: "people"
         }
     }
 
-    var spreadLabel: String { self == .paired ? "SD of differences" : "SD of scores" }
+    var spreadLabel: String {
+        switch self {
+        case .paired: "SD of differences"
+        case .regression: "SD of outcome"
+        default: "SD of scores"
+        }
+    }
 
-    var testDesign: PlannedTTest.Design {
+    var testDesign: PlannedTTest.Design? {
         switch self {
         case .twoGroups: .twoSample
         case .paired: .paired
         case .oneGroup: .oneSample
+        case .regression: nil
         }
     }
 }
@@ -45,6 +53,7 @@ struct StudyInputs: Equatable, Sendable {
     }
 
     var design = StudyDesign.twoGroups
+    var regression: RegressionDesign?
     var claim = StudyClaim.gainOnly
     var gain = ""
     var spread = "10"
@@ -60,13 +69,25 @@ struct StudyInputs: Equatable, Sendable {
         return Double(value)
     }
 
+    static let minimumRegressionGain = 1e-9
+
+    func points(for effect: Double) -> Double {
+        guard let points = number(spread), (0.001...100_000).contains(points),
+            (Self.minimumRegressionGain...100_000).contains(effect * points)
+        else { return 10 }
+        return points
+    }
+
     func problem(_ field: Field) -> String? {
         switch field {
         case .gain, .spread, .gainSpread:
             if field == .gain && gain.isEmpty { return "Enter the gain you expect." }
             if field == .gainSpread && !uncertain { return nil }
             let text = field == .gain ? gain : field == .spread ? spread : gainSpread
-            guard let amount = number(text), (0.001...100_000).contains(amount) else {
+            let smallGain = design == .regression && field != .spread
+            let minimum = smallGain ? Self.minimumRegressionGain : 0.001
+            guard let amount = number(text), (minimum...100_000).contains(amount) else {
+                if smallGain { return "Enter 0.000000001 to 100,000 points." }
                 return "Enter 0.001 to 100,000 points."
             }
         case .level:
@@ -74,8 +95,9 @@ struct StudyInputs: Equatable, Sendable {
                 return "Enter a level from 0.000001 to less than 0.5."
             }
         case .size:
-            guard let value = number(size), (2...100_000).contains(value), value.rounded() == value else {
-                return "Enter a whole number from 2 to 100,000."
+            let minimum = design == .regression ? (regression?.adjusted.count ?? 0) + 4 : 2
+            guard let value = number(size), (Double(minimum)...100_000).contains(value), value.rounded() == value else {
+                return "Enter a whole number from \(minimum) to 100,000."
             }
         case .target:
             guard let value = number(target), value > 0, value <= 99.9 else {
@@ -89,12 +111,13 @@ struct StudyInputs: Equatable, Sendable {
     }
 
     var request: PlanRequest? {
-        guard Field.allCases.allSatisfy({ problem($0) == nil }),
+        guard design != .regression || regression != nil, Field.allCases.allSatisfy({ problem($0) == nil }),
             let gain = number(gain), let spread = number(spread), let size = number(size),
             let level = number(level), let target = number(target)
         else { return nil }
         let assumptions = Assumptions(
-            design: design, claim: claim, gain: gain, spread: spread,
+            design: design, regression: design == .regression ? regression : nil, claim: claim, gain: gain,
+            spread: spread,
             gainSpread: uncertain ? number(gainSpread) : nil, level: level)
         return PlanRequest(assumptions: assumptions, size: Int(size), targetPercent: target)
     }
@@ -102,6 +125,7 @@ struct StudyInputs: Equatable, Sendable {
 
 struct Assumptions: Equatable, Sendable {
     let design: StudyDesign
+    let regression: RegressionDesign?
     let claim: StudyClaim
     let gain: Double
     let spread: Double
@@ -111,10 +135,22 @@ struct Assumptions: Equatable, Sendable {
     var twoSided: Bool { claim == .gainOrLoss }
     var gainLevel: Double { twoSided ? level / 2 : level }
 
-    func test(spreadFactor: Double = 1) throws -> PlannedTTest {
-        try PlannedTTest(
-            design.testDesign, standardDeviation: spread * spreadFactor,
-            alternative: twoSided ? .twoSided : .greater, level: level)
+    var smallestSize: Int { regression.map { $0.adjusted.count + 4 } ?? 2 }
+
+    func test(spreadFactor: Double = 1, gainsOnly: Bool = false) throws -> StudyTest {
+        let significance = gainsOnly ? gainLevel : level
+        let both = twoSided && !gainsOnly
+        if let regression {
+            return .regression(
+                RegressionTest(
+                    spread: spread * spreadFactor * regression.spread,
+                    adjusted: regression.adjusted.count, level: significance, twoSided: both))
+        }
+        guard let kind = design.testDesign else { throw AnalysisError.incompleteInputs }
+        return .means(
+            try PlannedTTest(
+                kind, standardDeviation: spread * spreadFactor,
+                alternative: both ? .twoSided : .greater, level: significance))
     }
 }
 
