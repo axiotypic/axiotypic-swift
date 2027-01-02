@@ -2,6 +2,55 @@ import XCTest
 
 @MainActor
 final class StudyDesignerUITests: XCTestCase {
+    private func press(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10))
+        #if os(macOS)
+            element.click()
+        #else
+            element.tap()
+        #endif
+    }
+
+    func testCompareTutoring() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        press(app.buttons["planFromGraph"])
+        let transfer = app.buttons["transferStudy"]
+        XCTAssertTrue(transfer.wait(for: \.isEnabled, toEqual: true, timeout: 30))
+        press(app.buttons["Compare"])
+        press(app.buttons["choice-none"])
+        XCTAssertFalse(transfer.isEnabled)
+        press(app.buttons["Graph"])
+        XCTAssertTrue(app.staticTexts["Causal graph"].waitForExistence(timeout: 10))
+        capture(app.windows.firstMatch, name: "Prior grade affects tutoring and score")
+        XCTAssertTrue(app.staticTexts["graphExplanation"].waitForExistence(timeout: 10))
+        #if os(iOS)
+            if !app.buttons["fix-0"].isHittable { app.swipeUp() }
+        #endif
+        press(app.buttons["fix-0"])
+        XCTAssertTrue(transfer.wait(for: \.isEnabled, toEqual: true, timeout: 30))
+        press(app.buttons["Compare"])
+        XCTAssertTrue(app.buttons["choice-0"].label.contains("178"))
+        press(app.buttons["choice-0-1"])
+        XCTAssertTrue(transfer.wait(for: \.isEnabled, toEqual: true, timeout: 30))
+    }
+
+    func testInvalidSizeBlocksTransfer() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        press(app.buttons["planFromGraph"])
+        let transfer = app.buttons["transferStudy"]
+        XCTAssertTrue(transfer.wait(for: \.isEnabled, toEqual: true, timeout: 30))
+        let people = app.textFields["graphPeople"]
+        press(people)
+        people.typeText("9999")
+        XCTAssertFalse(transfer.isEnabled)
+        people.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
+        XCTAssertTrue(transfer.wait(for: \.isEnabled, toEqual: true, timeout: 30))
+    }
+
     func testPlanFromTutoring() {
         continueAfterFailure = false
         let app = XCUIApplication()

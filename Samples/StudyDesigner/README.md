@@ -34,8 +34,27 @@ Turn off **Uncertain gain** to see the smallest gain that would give the target 
 
 ## Plan a regression from a graph
 
-Choose **Plan from a graph**. Start with the tutoring example or open a Study Designer JSON file or
-a DAGitty text file. Select the measured variables to adjust for. The planner can use the selected
+Choose **Plan from a graph**. Start with the tutoring example or use **Open graph** to read a Study
+Designer JSON file or a DAGitty text file.
+
+- On **Study**, choose the cause and outcome, enter the number of people and target power, and
+  select the measured variables to adjust for. Compare the total effect with the estimate that
+  the regression would give in a large study. Both use standard deviations.
+- On **Graph**, solid blue arrows carry the effect. Dashed orange arrows highlight the first
+  problem with the selected adjustment. If several paths cause problems, choose which one to
+  highlight. Expand **Variables and arrows** for a text description
+  and the exact effects. The drawing is read-only. If boxes overlap, the view arranges them in
+  rows without changing the file. The graph lists up to 100 predicted independencies.
+- On **Compare**, choose a row to inspect it on **Study**. Valid choices come first. An invalid
+  choice can have high power to detect the wrong effect. In the tutoring example, choose
+  **No adjustment**. The estimate is 0.36, but the total effect is 0.20 because prior grade
+  affects both tutoring and score.
+- Under **Measured variables**, turn off **Prior grade**. No adjustment now works. Try measuring
+  the grade or assigning tutoring at random. Each change includes its suggested adjustments.
+  **Undo** restores the previous design. The app does not check whether random assignment is
+  practical or ethical.
+
+The planner can use the selected
 analysis only if it estimates the total effect, the model has a positive spread and the absolute
 effect exceeds 1e-9. A different analysis may still work if adjustment does not.
 
@@ -65,7 +84,7 @@ in the same target as the code.
 ## Edit a causal graph in the core
 
 The [graph editor](Core/GraphEditor.swift) and [file reader](Core/GraphFile.swift) run without a window.
-The SwiftUI app lets you choose adjustments. The examples below edit the graph in the core.
+The examples below edit variables and arrows in the core.
 
 ```swift
 import Foundation

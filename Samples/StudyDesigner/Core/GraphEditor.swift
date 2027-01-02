@@ -77,6 +77,13 @@ struct GraphEditor: Sendable {
         commit(changed, selection: selection)
     }
 
+    // A change of study design and its adjustments form one undoable edit.
+    mutating func apply(_ changed: CausalInputs, to original: CausalInputs) {
+        guard original == inputs, changed != inputs else { return }
+        cancelDrag()
+        commit(changed, selection: .none)
+    }
+
     private mutating func commit(_ inputs: CausalInputs, selection: GraphSelection) {
         before.append(state)
         after.removeAll()
