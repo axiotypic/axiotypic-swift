@@ -26,6 +26,7 @@ overrides:
 words:
   - atanh
   - axiotypic
+  - borderless
   - brentq
   - buildables
   - cfbundle
@@ -74,7 +75,9 @@ words:
   - tonumber
   - trefethen
   - udid
+  - undoable
   - uppercased
+  - uturn
   - weideman
   - wholemodule
   - xcodeproj

@@ -59,13 +59,17 @@ extension CausalAnalysis {
 extension CausalInputs {
     static func tutoring() throws -> Self {
         let names = ["Prior grade", "Exam version", "Distance", "Tutoring", "Practice", "Score", "Survey reply"]
-        let variables = names.enumerated().map { GraphVariable(id: $0.offset, name: $0.element, x: 0.5, y: 0.5) }
+        // Keep the direct path clear of Practice, as in the shared tutoring example.
+        let positions = [(0.5, 0.0), (1.0, 0.02), (0.0, 0.02), (0.16, 0.37), (0.5, 0.68), (0.84, 0.37), (0.5, 1.0)]
+        let variables = names.enumerated().map { index, name in
+            GraphVariable(id: index, name: name, x: positions[index].0, y: positions[index].1)
+        }
         let arrows: [(Int, Int, Double)] = [
             (0, 3, 0.4), (2, 3, -0.4), (3, 4, 0.4), (0, 5, 0.4), (1, 5, 0.45),
             (4, 5, 0.2), (3, 5, 0.12), (3, 6, 0.3), (5, 6, 0.3),
         ]
         let graph = try StudyGraph(
             variables: variables, arrows: arrows.map { GraphArrow(from: $0, to: $1, effect: $2) })
-        return try Self(graph: graph.arranged(), cause: 3, outcome: 5, adjusted: [0, 1])
+        return try Self(graph: graph, cause: 3, outcome: 5, adjusted: [0, 1])
     }
 }
