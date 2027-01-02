@@ -201,13 +201,15 @@ struct GraphPlanSheet: View {
 
     @ViewBuilder private func results(_ graph: CausalInputs) -> some View {
         if let analysis {
-            if page == .compare {
+            if let warning = analysis.effectWarning {
+                Text(warning).accessibilityIdentifier("effectWarning")
+            } else if page == .compare && analysis.hasAnswer {
                 comparisons(analysis)
             } else {
                 if !analysis.current.isValid { problems(analysis) }
                 if page == .study { estimates(analysis) }
-                if page == .graph { predictions(analysis) }
             }
+            if page == .graph { predictions(analysis) }
         } else if !graph.problems.isEmpty {
             Text("Complete the question on Study before comparing analyses.")
         } else if let failure {
@@ -352,7 +354,9 @@ struct GraphPlanSheet: View {
                 ForEach(graph.graph.variables) { variable in
                     Toggle(
                         variable.name,
-                        isOn: Binding(get: { variable.isMeasured }, set: { edit(.measure(variable.id, $0)) }))
+                        isOn: Binding(get: { variable.isMeasured }, set: { edit(.measure(variable.id, $0)) })
+                    )
+                    .accessibilityIdentifier("measured-\(variable.id)")
                 }
             }
         } footer: {
@@ -385,11 +389,6 @@ struct GraphPlanSheet: View {
         let choice = analysis.current
         return Section {
             Text(choice.title(in: analysis.inputs.graph)).font(.headline)
-            if let problem = analysis.impossible {
-                Text(
-                    "The effects explain more than 99.9% of the variation in \(analysis.inputs.graph.name(problem.variable)). Check the arrow effects on Edit."
-                )
-            }
             if let total = analysis.effect, let finds = choice.finds {
                 LabeledContent("Total effect", value: StudyText.amount(total))
                 LabeledContent("Regression estimate", value: StudyText.amount(finds))
@@ -420,7 +419,7 @@ struct GraphPlanSheet: View {
         Section("Why this choice fails") {
             ForEach(analysis.current.faults.indices, id: \.self) { i in
                 let fault = analysis.current.faults[i]
-                if page == .study || analysis.current.faults.count > 1 {
+                if page != .graph || analysis.current.faults.count > 1 {
                     Text(analysis.explanation(fault))
                 }
                 if let title = analysis.correction(fault), let id = fault.fix {
@@ -432,10 +431,14 @@ struct GraphPlanSheet: View {
                 }
             }
             if !analysis.hasAnswer {
-                Text(
-                    "No adjustment using the measured variables identifies the total effect. Another analysis may work."
-                )
+                Text("No adjustment using the measured variables identifies the total effect.")
+                if analysis.frontDoor == nil && !analysis.effectArrows.isEmpty {
+                    Text("Another analysis may work. This page does not check every method.")
+                }
             }
+        }
+        if let answer = analysis.frontDoor {
+            frontDoor(answer, graph: analysis.inputs.graph)
         }
         if !analysis.remedies.isEmpty {
             Section {
@@ -451,12 +454,33 @@ struct GraphPlanSheet: View {
                     }
                 }
             } header: {
-                Text("Change the study design")
+                Text(analysis.frontDoor == nil ? "Change the study design" : "Other ways to answer the question")
             } footer: {
                 Text(
                     "These changes apply to the proposed study. Random assignment removes arrows into the cause. Consider whether the design is feasible and ethical. Use Undo on Study to reverse a change."
                 )
             }
+        }
+    }
+
+    private func frontDoor(_ answer: FrontDoorAnalysis, graph: StudyGraph) -> some View {
+        Section {
+            Text(
+                "Fit each regression to predict the variable on the left. Keep the named coefficients. The values shown are what the graph predicts in a large study."
+            )
+            ForEach(answer.regressions, id: \.response) { row in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(row.equation(in: graph)).font(.body.monospaced())
+                    Text(row.keep(in: graph)).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Text(answer.explanation).accessibilityIdentifier("frontDoorEstimate")
+            Text(answer.assumptions(in: graph))
+            Text("Study Designer cannot calculate a sample size for this method or send it to the planner.")
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("Front-door analysis").font(.headline)
         }
     }
 

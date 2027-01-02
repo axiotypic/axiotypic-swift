@@ -116,7 +116,38 @@ private struct Study {
             inputs: inputs, impossible: impossible, effect: model?.effect(of: cause, on: outcome),
             effectArrows: effectArrows, current: current, choices: choices.sorted { $0.precedes($1) },
             choiceCount: count, hasAnswer: hasAnswer, obstacle: obstacle,
+            frontDoor: hasAnswer ? nil : frontDoor(),
             remedies: hasAnswer ? [] : remedies(), predictions: predictions, hasAllPredictions: report.isComplete)
+    }
+
+    private func frontDoor() throws -> FrontDoorAnalysis? {
+        guard let model, let found = try question.findFrontDoorSet() else { return nil }
+        // At most 13 candidates in Study Designer. Try the smallest subsets first,
+        // breaking ties by the same declaration-order bit mask as the .NET sample.
+        for count in 1...found.count {
+            for mask in 1..<(1 << found.count) where mask.nonzeroBitCount == count {
+                try Task.checkCancellation()
+                let subset = found.indices.filter { mask & (1 << $0) != 0 }.map { found[$0] }
+                guard try question.checkFrontDoor(subset).isValid else { continue }
+                let ids = try subset.map(StudyGraph.id)
+                let onPath = Set(effectArrows.map(\.to))
+                let carriers = ids.filter(onPath.contains)
+                let steps = try carriers.map { id in
+                    let first = try model.regress(cause: cause, outcome: id, adjusted: [])
+                    // Hold the cause and every other member fixed. This gives the
+                    // carrier's coefficient in the same joint outcome regression.
+                    let last = try model.regress(
+                        cause: id, outcome: outcome,
+                        adjusted: [cause] + ids.filter { $0 != id })
+                    return FrontDoorAnalysis.Step(
+                        variable: id, fromCause: first.coefficient, toOutcome: last.coefficient)
+                }
+                return FrontDoorAnalysis(
+                    cause: cause, outcome: outcome, steps: steps,
+                    others: ids.filter { !onPath.contains($0) })
+            }
+        }
+        throw AnalysisError.unexpectedDiagnostic
     }
 
     private func validSets() throws -> [Set<Int>] {
