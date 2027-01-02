@@ -34,16 +34,32 @@ Turn off **Uncertain gain** to see the smallest gain that would give the target 
 
 ## Plan a regression from a graph
 
-Choose **Plan from a graph**. Start with the tutoring example or use **Open graph** to read a Study
-Designer JSON file or a DAGitty text file.
+Choose **Plan from a graph**. Start with the tutoring example, or open the **File** menu on **Study**
+or **Edit**. Choose **New graph** for a blank study or **Open graph file** to read Study Designer
+JSON or DAGitty text. DAGitty supplies no effect sizes, so each arrow starts at 0.2.
+
+### Edit and save a graph
+
+1. On **Edit**, choose **Add variable**, enter a name and choose **Apply**. Add a second variable
+   before choosing **Add arrow**. Select the start and end of the arrow and enter its effect.
+2. Select a variable to rename it or an arrow to change its endpoints, direction or effect.
+   Choose **Apply** to make the changes together, or go back to cancel.
+3. **Remove variable** also removes its arrows. Both **Remove variable** and **Remove arrow**
+   take effect immediately. Use **Undo** and **Redo** on **Study** or **Edit**.
+   **Arrange graph** places variables in rows.
+4. Choose **Save graph as** in the **File** menu to save a version 1 JSON file. You can save even
+   an empty graph. Leave the number of people or target blank if you have not decided yet.
+   Closing the sheet keeps the draft in this window. Save a copy before closing the window.
+
+### Check the proposed study
 
 - On **Study**, choose the cause and outcome, enter the number of people and target power, and
   select the measured variables to adjust for. Compare the total effect with the estimate that
   the regression would give in a large study. Both use standard deviations.
 - On **Graph**, solid blue arrows carry the effect. Dashed orange arrows highlight the first
   problem with the selected adjustment. If several paths cause problems, choose which one to
-  highlight. Expand **Variables and arrows** for a text description
-  and the exact effects. The drawing is read-only. If boxes overlap, the view arranges them in
+  highlight. Expand **Variables and arrows** for a text description and the exact effects.
+  Use **Edit** to make changes. If boxes overlap, the view arranges them in
   rows without changing the file. The graph lists up to 100 predicted independencies.
 - On **Compare**, choose a row to inspect it on **Study**. Valid choices come first. An invalid
   choice can have high power to detect the wrong effect. In the tutoring example, choose
@@ -54,9 +70,9 @@ Designer JSON file or a DAGitty text file.
   **Undo** restores the previous design. The app does not check whether random assignment is
   practical or ethical.
 
-The planner can use the selected
-analysis only if it estimates the total effect, the model has a positive spread and the absolute
-effect exceeds 1e-9. A different analysis may still work if adjustment does not.
+The planner can use the selected analysis only if it estimates the total effect, the model has a
+positive spread and the absolute effect exceeds 1e-9. A different analysis may still work if
+adjustment does not.
 
 Choose **Plan this study** to transfer the regression, number of people and target. A gain is the
 improvement for one standard deviation more of the cause. The planner labels a decrease as a

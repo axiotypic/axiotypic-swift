@@ -2,23 +2,26 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct GraphPlanSheet: View {
-    private enum Page: String, CaseIterable { case study = "Study", graph = "Graph", compare = "Compare" }
+    private enum Page: String, CaseIterable {
+        case study = "Study", graph = "Graph", edit = "Edit", compare = "Compare"
+    }
 
     @Binding var inputs: StudyInputs
     @Environment(\.dismiss) private var dismiss
     @State private var analyst = CausalAnalyst()
-    @State private var editor: GraphEditor?
+    @Binding var draft: GraphDraft
+    @State private var pending: OpenedGraph?
+    @State private var item: GraphItem?
+    @State private var exporting = false
+    @State private var document: GraphDocument?
     @State private var result: CausalAnalysis?
     @State private var page = Page.study
-    @State private var people = ""
-    @State private var target = ""
     @FocusState private var focused: CausalInputs.Field?
     @State private var importing = false
     @State private var failure: String?
-    @State private var note: String?
     @State private var alert: String?
 
-    private var graph: CausalInputs? { editor?.inputs }
+    private var graph: CausalInputs? { draft.editor?.inputs }
     private var analysis: CausalAnalysis? {
         guard let result, result.inputs == graph else { return nil }
         return result
@@ -35,32 +38,40 @@ struct GraphPlanSheet: View {
                 .padding(.horizontal)
                 .padding(.vertical, 8)
                 Form {
-                    if page == .study { sources }
+                    if page == .study || page == .edit { sources }
                     if let graph {
-                        if page == .study {
+                        if page == .edit {
+                            GraphControls(graph: graph.graph, item: $item)
+                        } else if page == .study {
                             question(graph)
                         } else if page == .graph {
-                            Section("Causal graph") {
-                                GraphDiagram(inputs: graph, analysis: analysis)
-                                    .listRowInsets(EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
-                            }
-                        }
-                        if let analysis {
-                            if page == .compare {
-                                comparisons(analysis)
+                            if graph.graph.variables.isEmpty {
+                                Text("Add variables on Edit to start the graph.")
                             } else {
-                                if !analysis.current.isValid { problems(analysis) }
-                                if page == .study { estimates(analysis) }
-                                if page == .graph { predictions(analysis) }
+                                Section("Causal graph") {
+                                    GraphDiagram(inputs: graph, analysis: analysis)
+                                        .listRowInsets(EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
+                                }
                             }
-                        } else if !graph.problems.isEmpty {
-                            Text("Complete the question on Study before comparing analyses.")
-                        } else if let failure {
-                            Text(failure)
-                        } else {
-                            ProgressView("Checking the graph…")
                         }
-                        if page == .study { adjustments(graph) }
+                        if page != .edit {
+                            if let analysis {
+                                if page == .compare {
+                                    comparisons(analysis)
+                                } else {
+                                    if !analysis.current.isValid { problems(analysis) }
+                                    if page == .study { estimates(analysis) }
+                                    if page == .graph { predictions(analysis) }
+                                }
+                            } else if !graph.problems.isEmpty {
+                                Text("Complete the question on Study before comparing analyses.")
+                            } else if let failure {
+                                Text(failure)
+                            } else {
+                                ProgressView("Checking the graph…")
+                            }
+                            if page == .study { adjustments(graph) }
+                        }
                     } else if let failure {
                         Text(failure)
                     }
@@ -69,6 +80,13 @@ struct GraphPlanSheet: View {
                 .scrollDismissesKeyboard(.interactively)
                 .id(page)
             }
+            .navigationDestination(isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } })) {
+                if let item, let graph {
+                    GraphItemForm(item: item, graph: graph.graph) { change in
+                        try draft.editor?.edit(change)
+                    }
+                }
+            }
             #if os(iOS)
                 .navigationTitle("Study")
                 .navigationBarTitleDisplayMode(.inline)
@@ -76,7 +94,9 @@ struct GraphPlanSheet: View {
                 .navigationTitle("Plan from a graph")
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }.accessibilityIdentifier("closeGraph")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Plan this study") {
                         guard let transfer else { return }
@@ -91,7 +111,7 @@ struct GraphPlanSheet: View {
         #if os(macOS)
             .frame(minWidth: 480, idealWidth: 640, minHeight: 480, idealHeight: 760)
         #endif
-        .onAppear { if editor == nil && failure == nil { loadExample() } }
+        .onAppear { if draft.editor == nil && failure == nil { loadExample() } }
         .task(id: graph) {
             failure = nil
             guard let snapshot = graph, snapshot.problems.isEmpty else { return }
@@ -113,15 +133,30 @@ struct GraphPlanSheet: View {
                 let file = try FileHandle(forReadingFrom: url)
                 defer { try? file.close() }
                 let data = try file.read(upToCount: GraphFile.largestFile + 1) ?? Data()
-                let opened = try GraphFile.read(data)
-                guard opened.inputs.graph.variables.count >= 2 else {
-                    alert = "Choose a graph with at least two variables."
-                    return
-                }
-                load(opened.inputs, note: opened.note)
+                replace(with: try GraphFile.read(data))
+            } catch let error as GraphFileError {
+                alert = error.problem.message
             } catch {
-                alert = "Could not open this graph. Check the format and the 1,000,000-byte limit."
+                alert = "Could not read this file. Check that it is available."
             }
+        }
+        .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "Study graph") {
+            result in
+            switch result {
+            case .success:
+                if let snapshot = document?.inputs { draft.markSaved(snapshot) }
+            case .failure:
+                alert = "Could not save the graph. Choose another location and try again."
+            }
+            document = nil
+        }
+        .alert(
+            "Replace the graph and discard unsaved changes?",
+            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+            presenting: pending
+        ) { next in
+            Button("Discard changes", role: .destructive) { load(next) }
+            Button("Cancel", role: .cancel) {}
         }
         .alert("Graph", isPresented: Binding(get: { alert != nil }, set: { if !$0 { alert = nil } })) {
             Button("OK") { alert = nil }
@@ -132,26 +167,55 @@ struct GraphPlanSheet: View {
 
     private var sources: some View {
         Section {
-            HStack {
-                Menu("Open graph", systemImage: "folder") {
+            HStack(spacing: 20) {
+                Menu("File", systemImage: "folder") {
+                    Button("New graph") {
+                        do {
+                            let blank = try CausalInputs(graph: StudyGraph(variables: [], arrows: []))
+                            replace(with: OpenedGraph(inputs: blank, note: nil))
+                        } catch { alert = "Could not start a graph." }
+                    }
                     Button("Use tutoring example") { loadExample() }
                     Button("Open graph file…") { importing = true }
+                        .keyboardShortcut("o")
+                    Button("Save graph as…") { save() }
+                        .keyboardShortcut("s")
+                        .disabled(graph == nil)
                 }
+                .labelStyle(.titleAndIcon)
+                .accessibilityIdentifier("graphFile")
                 Spacer()
-                Button("Undo", systemImage: "arrow.uturn.backward") {
-                    editor?.undo()
-                    syncFields()
-                }
-                .disabled(editor?.canUndo != true)
-                Button("Redo", systemImage: "arrow.uturn.forward") {
-                    editor?.redo()
-                    syncFields()
-                }
-                .disabled(editor?.canRedo != true)
+                Button("Save graph as…", systemImage: "square.and.arrow.up") { save() }
+                    .accessibilityIdentifier("saveGraph")
+                    .disabled(graph == nil)
+                Button("Undo", systemImage: "arrow.uturn.backward") { draft.undo() }
+                    .accessibilityIdentifier("undoGraph")
+                    .disabled(draft.editor?.canUndo != true)
+                Button("Redo", systemImage: "arrow.uturn.forward") { draft.redo() }
+                    .accessibilityIdentifier("redoGraph")
+                    .disabled(draft.editor?.canRedo != true)
             }
+            .controlSize(.large)
+            .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            if let note { Text(note) }
+            if page == .edit {
+                Button("Arrange graph", systemImage: "rectangle.3.group") { edit(.arrange) }
+                    .disabled(graph == nil)
+            }
+            if let note = draft.note { Text(note) }
+        } footer: {
+            if draft.hasChanges { Text("Unsaved changes. Save a copy before closing this window.") }
         }
+    }
+
+    private func save() {
+        guard let graph else { return }
+        guard !draft.hasInvalidText else {
+            alert = "Enter numbers for people and target power, or leave those fields blank."
+            return
+        }
+        document = GraphDocument(graph)
+        exporting = true
     }
 
     private func question(_ graph: CausalInputs) -> some View {
@@ -161,9 +225,9 @@ struct GraphPlanSheet: View {
             if graph.problems.contains(.cause) || graph.problems.contains(.outcome) {
                 Text("Choose a measured cause and outcome. You can change which variables are measured below.")
             }
-            number("People", .people, $people, GraphEdit.people)
+            number("People", .people, $draft.people, GraphEdit.people)
             if graph.problems.contains(.people) { Text("Enter a whole number from 20 to 100,000.") }
-            number("Target power (%)", .targetPercent, $target, GraphEdit.targetPercent)
+            number("Target power (%)", .targetPercent, $draft.target, GraphEdit.targetPercent)
             if graph.problems.contains(.targetPercent) { Text("Enter a target above 2.5% and at most 99.9%.") }
         }
     }
@@ -172,7 +236,7 @@ struct GraphPlanSheet: View {
         _ title: String, _ graph: CausalInputs, _ selected: Int?, _ change: @escaping (Int?) -> GraphEdit
     ) -> some View {
         Picker(title, selection: Binding(get: { selected }, set: { edit(change($0)) })) {
-            if selected == nil { Text("Choose").tag(nil as Int?) }
+            Text("Choose").tag(nil as Int?)
             ForEach(graph.graph.variables.filter { $0.isMeasured || $0.id == selected }) { variable in
                 Text(variable.name).tag(Optional(variable.id))
             }
@@ -194,10 +258,7 @@ struct GraphPlanSheet: View {
                     get: { text.wrappedValue },
                     set: { value in
                         text.wrappedValue = value
-                        let number =
-                            Locale.current.decimalSeparator == ","
-                            ? value.replacingOccurrences(of: ",", with: ".") : value
-                        edit(change(Double(number)))
+                        edit(change(GraphDraft.number(value)))
                     })
             )
             .multilineTextAlignment(.trailing)
@@ -243,26 +304,24 @@ struct GraphPlanSheet: View {
     }
 
     private func loadExample() {
-        do { load(try .tutoring()) } catch { failure = "Could not open the tutoring example." }
-    }
-
-    private func load(_ next: CausalInputs, note: String? = nil) {
-        editor = GraphEditor(next)
-        self.note = note
-        syncFields()
-    }
-
-    private func syncFields() {
-        func string(_ value: Double) -> String {
-            let text = String(value)
-            return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
+        do { replace(with: OpenedGraph(inputs: try .tutoring(), note: nil)) } catch {
+            failure = "Could not open the tutoring example."
         }
-        people = graph?.people.map(string) ?? ""
-        target = graph?.targetPercent.map(string) ?? ""
+    }
+
+    private func replace(with next: OpenedGraph) {
+        if draft.hasChanges { pending = next } else { load(next) }
+    }
+
+    private func load(_ next: OpenedGraph) {
+        draft.load(next)
+        page = next.inputs.graph.variables.count < 2 ? .edit : .study
     }
 
     private func edit(_ change: GraphEdit) {
-        do { try editor?.edit(change) } catch { alert = "Could not apply this change to the graph." }
+        do { try draft.editor?.edit(change) } catch let problem as GraphProblem { alert = problem.message } catch {
+            alert = "Could not apply this change to the graph."
+        }
     }
 
     private func estimates(_ analysis: CausalAnalysis) -> some View {
@@ -271,7 +330,7 @@ struct GraphPlanSheet: View {
             Text(choice.title(in: analysis.inputs.graph)).font(.headline)
             if let problem = analysis.impossible {
                 Text(
-                    "The effects explain more than 99.9% of the variation in \(analysis.inputs.graph.name(problem.variable)). Check the effects in the file."
+                    "The effects explain more than 99.9% of the variation in \(analysis.inputs.graph.name(problem.variable)). Check the arrow effects on Edit."
                 )
             }
             if let total = analysis.effect, let finds = choice.finds {
@@ -327,7 +386,7 @@ struct GraphPlanSheet: View {
                     let remedy = analysis.remedies[i]
                     VStack(alignment: .leading, spacing: 5) {
                         Button(analysis.action(remedy)) {
-                            editor?.apply(remedy.inputs, to: analysis.inputs)
+                            draft.editor?.apply(remedy.inputs, to: analysis.inputs)
                             page = .study
                         }
                         Text("\(remedy.choice.title(in: remedy.inputs.graph)) · \(remedy.choice.sizeLabel)")
@@ -347,7 +406,7 @@ struct GraphPlanSheet: View {
     private func comparisons(_ analysis: CausalAnalysis) -> some View {
         return Section {
             Text(
-                "Choose a row to inspect it. Valid choices come first, ordered by the number of people needed for \(target)% power."
+                "Choose a row to inspect it. Valid choices come first, ordered by the number of people needed for \(draft.target)% power."
             )
             if !analysis.hasAllChoices {
                 Text("Partial list. Checked \(analysis.choices.count) of \(analysis.choiceCount) choices.")
@@ -367,7 +426,7 @@ struct GraphPlanSheet: View {
         return Button {
             do {
                 let changed = try graph.replacing(graph: graph.graph, adjusted: Set(choice.adjusted))
-                editor?.apply(changed, to: graph)
+                draft.editor?.apply(changed, to: graph)
                 page = .study
             } catch { alert = "Could not change the adjustment." }
         } label: {
@@ -377,7 +436,7 @@ struct GraphPlanSheet: View {
                     Text(choice.sizeLabel)
                     if let finds = choice.finds, let power = choice.power {
                         Text(
-                            "Estimate \(StudyText.amount(finds)) · \(StudyText.percent(power)) power at \(people) people"
+                            "Estimate \(StudyText.amount(finds)) · \(StudyText.percent(power)) power at \(draft.people) people"
                         )
                         .font(.callout).foregroundStyle(.secondary)
                     }

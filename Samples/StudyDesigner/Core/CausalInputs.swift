@@ -86,8 +86,10 @@ struct CausalInputs: Equatable, Sendable {
         }
 
         switch edit {
-        case .addVariable:
-            variables.append(try graph.newVariable())
+        case .addVariable, .addNamedVariable:
+            var new = try graph.newVariable()
+            if case .addNamedVariable(let name) = edit { new.name = name }
+            variables.append(new)
         case .move(let id, let x, let y):
             return try replacing(graph: graph.moving(id, x: x, y: y), adjusted: adjusted)
         case .rename(let id, let name):
@@ -109,9 +111,9 @@ struct CausalInputs: Equatable, Sendable {
             arrows[try arrow(from, to)].effect = value
         case .removeArrow(let from, let to):
             arrows.remove(at: try arrow(from, to))
-        case .reconnect(let from, let to, let newFrom, let newTo):
+        case .reconnect(let from, let to, let newFrom, let newTo, let effect):
             let index = try arrow(from, to)
-            arrows[index] = GraphArrow(from: newFrom, to: newTo, effect: arrows[index].effect)
+            arrows[index] = GraphArrow(from: newFrom, to: newTo, effect: effect ?? arrows[index].effect)
         case .reverse(let from, let to):
             return try applying(.reconnect(from, to, from: to, to: from))
         case .cause(let id):
@@ -140,6 +142,7 @@ struct CausalInputs: Equatable, Sendable {
 
 enum GraphEdit: Sendable {
     case addVariable
+    case addNamedVariable(String)
     case move(Int, x: Double, y: Double)
     case rename(Int, String)
     case measure(Int, Bool)
@@ -148,7 +151,7 @@ enum GraphEdit: Sendable {
     case addArrow(Int, Int, effect: Double = StudyGraph.initialEffect)
     case effect(Int, Int, Double)
     case removeArrow(Int, Int)
-    case reconnect(Int, Int, from: Int, to: Int)
+    case reconnect(Int, Int, from: Int, to: Int, effect: Double? = nil)
     case reverse(Int, Int)
     case cause(Int?)
     case outcome(Int?)

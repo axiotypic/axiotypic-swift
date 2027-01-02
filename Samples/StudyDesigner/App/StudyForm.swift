@@ -2,7 +2,7 @@ import SwiftUI
 
 struct StudyForm: View {
     @Binding var inputs: StudyInputs
-    @State private var choosingGraph = false
+    @Binding var choosingGraph: Bool
     @FocusState private var focused: StudyInputs.Field?
     @Namespace private var labels
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -24,7 +24,6 @@ struct StudyForm: View {
                 choosingGraph = true
             }
             .accessibilityIdentifier("planFromGraph")
-            .sheet(isPresented: $choosingGraph) { GraphPlanSheet(inputs: $inputs) }
             if inputs.design == .regression, let regression = inputs.regression {
                 Text(regression.explanation).font(.callout)
             }
