@@ -11,6 +11,8 @@ struct GraphDrawing {
         let label: CGRect
     }
 
+    let placement: StudyGraph
+    let travel: CGSize
     let boxes: [Int: CGRect]
     let links: [Link]
     let rearranged: Bool
@@ -20,11 +22,13 @@ struct GraphDrawing {
     init(graph: StudyGraph, width: Double) {
         let bounds = CGRect(x: 0, y: 0, width: max(width, 340), height: Self.height(graph))
         let boxWidth = min(138, (bounds.width - 40) / 3)
+        let range = CGSize(width: bounds.width - boxWidth - 12, height: bounds.height - 60)
+        travel = range
         func positions(_ item: StudyGraph) -> [Int: CGRect] {
             var result: [Int: CGRect] = [:]
             for node in item.variables {
                 result[node.id] = CGRect(
-                    x: 6 + node.x * (bounds.width - boxWidth - 12), y: 6 + node.y * (bounds.height - 60),
+                    x: 6 + node.x * range.width, y: 6 + node.y * range.height,
                     width: boxWidth, height: 48)
             }
             return result
@@ -35,7 +39,8 @@ struct GraphDrawing {
             saved.contains { $0.key != id && box.insetBy(dx: -10, dy: -10).intersects($0.value) }
         }
         rearranged = crowded
-        let frames = crowded ? positions(graph.arranged()) : saved
+        placement = crowded ? graph.arranged(keepingHeight: true) : graph
+        let frames = crowded ? positions(placement) : saved
         boxes = frames
         var occupied = frames.values.map { $0.insetBy(dx: -2, dy: -2) }
         var routes: [(arrow: GraphArrow, start: CGPoint, bend: CGPoint, end: CGPoint)] = []

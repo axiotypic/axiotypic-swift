@@ -38,6 +38,12 @@ Choose **Plan from a graph**. Start with the tutoring example, or open the **Fil
 or **Edit**. Choose **New graph** for a blank study or **Open graph file** to read Study Designer
 JSON or DAGitty text. DAGitty supplies no effect sizes, so each arrow starts at 0.2.
 
+If the file names several causes or outcomes, choose one of each on **Study**. The planner
+estimates the effect of one cause on one outcome. It leaves an ambiguous choice blank until
+you decide. If the only outcome is also one of several causes, the planner keeps it as the
+outcome and considers the other causes. The same rule applies to a single cause and several
+outcomes. You can save the graph before answering.
+
 ### Edit and save a graph
 
 1. On **Edit**, choose **Add variable**, enter a name and choose **Apply**. Add a second variable
@@ -51,6 +57,19 @@ JSON or DAGitty text. DAGitty supplies no effect sizes, so each arrow starts at 
    an empty graph. Leave the number of people or target blank if you have not decided yet.
    Closing the sheet keeps the draft in this window. Save a copy before closing the window.
 
+### Edit the drawing
+
+On **Graph**, select a variable or the number on an arrow. Use the pencil to edit the selection.
+The **Edit** tab offers the same changes to variables and arrows without dragging.
+
+- Drag the middle of a box to move it. Leave space between boxes.
+- Drag from a box edge to another box to draw an arrow. To reconnect an arrow, select it and
+  drag either end to a different box. Reconnecting keeps the effect.
+- Use Tab and Shift-Tab to move between variables and effects. The arrow keys move a variable.
+  Return opens the editor. Press D with a graph item focused to remove it, or use Delete on
+  Mac. Escape cancels a drag.
+- Choose **Undo** to reverse a drag in one step. Command-Z undoes and Shift-Command-Z redoes.
+
 ### Check the proposed study
 
 - On **Study**, choose the cause and outcome, enter the number of people and target power, and
@@ -59,8 +78,8 @@ JSON or DAGitty text. DAGitty supplies no effect sizes, so each arrow starts at 
 - On **Graph**, solid blue arrows carry the effect. Dashed orange arrows highlight the first
   problem with the selected adjustment. If several paths cause problems, choose which one to
   highlight. Expand **Variables and arrows** for a text description and the exact effects.
-  Use **Edit** to make changes. If boxes overlap, the view arranges them in
-  rows without changing the file. The graph lists up to 100 predicted independencies.
+  If boxes overlap, the view arranges them in rows. Moving a box then saves those visible
+  positions in the draft. The graph lists up to 100 predicted independencies.
 - On **Compare**, choose a row to inspect it on **Study**. Valid choices come first. An invalid
   choice can have high power to detect the wrong effect. In the tutoring example, choose
   **No adjustment**. The estimate is 0.36, but the total effect is 0.20 because prior grade

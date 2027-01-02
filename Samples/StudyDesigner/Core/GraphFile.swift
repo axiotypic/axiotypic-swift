@@ -142,14 +142,33 @@ enum GraphFile {
                 GraphArrow(from: $0.from, to: $0.to, effect: StudyGraph.initialEffect)
             }
         }
+        var note = "DAGitty files contain no effects. Each arrow starts at 0.2 until you change it."
+        var causes = nodes.indices.filter { nodes[$0].isExposure }
+        var outcomes = nodes.indices.filter { nodes[$0].isOutcome }
+        // A sole outcome cannot also be the cause, regardless of declaration order.
+        if let id = outcomes.first, outcomes.count == 1, causes.count > 1, causes.contains(id) {
+            causes.removeAll { $0 == id }
+            note += " The file lists \(nodes[id].name) in both roles. We use it as the outcome."
+        } else if let id = causes.first, causes.count == 1, outcomes.count > 1, outcomes.contains(id) {
+            outcomes.removeAll { $0 == id }
+            note += " The file lists \(nodes[id].name) in both roles. We use it as the cause."
+        }
+        func names(_ ids: [Int]) -> String {
+            ids.map { nodes[$0].name }.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
+        }
+        if causes.count > 1 {
+            note +=
+                " The file lists \(names(causes)) as causes. Choose one cause. The planner cannot estimate their joint effect."
+        }
+        if outcomes.count > 1 {
+            note += " The file lists \(names(outcomes)) as outcomes. Choose one outcome."
+        }
         var inputs = try CausalInputs(
             graph: StudyGraph(variables: variables, arrows: arrows),
-            cause: nodes.firstIndex(where: \.isExposure), outcome: nodes.firstIndex(where: \.isOutcome),
+            cause: causes.count == 1 ? causes.first : nil, outcome: outcomes.count == 1 ? outcomes.first : nil,
             adjusted: Set(nodes.indices.filter { nodes[$0].isAdjusted }))
         if !placed { inputs = try inputs.applying(.arrange) }
-        return OpenedGraph(
-            inputs: inputs,
-            note: "DAGitty files contain no effects. Each arrow starts at 0.2 until you change it.")
+        return OpenedGraph(inputs: inputs, note: note)
     }
 
     // JSONDecoder ignores unknown and duplicate keys and accepts trailing commas. Check these

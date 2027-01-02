@@ -2,7 +2,7 @@
 
 import Foundation
 
-enum GraphSelection: Equatable, Sendable {
+enum GraphSelection: Hashable, Sendable {
     case none
     case variable(Int)
     case arrow(Int, Int)
@@ -118,9 +118,12 @@ struct GraphEditor: Sendable {
         drag = part
     }
 
-    mutating func previewMove(x: Double, y: Double) throws {
+    mutating func previewMove(x: Double, y: Double, fromRows: Bool = false) throws {
         guard case .variable(let id) = drag else { return }
-        preview = try inputs.applying(.move(id, x: x, y: y))
+        let start = fromRows ? inputs.graph.arranged(keepingHeight: true) : inputs.graph
+        let moved = try start.moving(id, x: x, y: y)
+        // Returning to the start also discards the temporary spacing of crowded boxes.
+        preview = moved == start ? nil : try inputs.replacing(graph: moved, adjusted: inputs.adjusted)
     }
 
     mutating func cancelDrag() {

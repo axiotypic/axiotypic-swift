@@ -48,6 +48,16 @@ struct GraphControls: View {
     }
 }
 
+extension GraphEditor {
+    var selectedItem: GraphItem? {
+        switch selection {
+        case .variable(let id): inputs.graph.variable(id).map { .variable($0) }
+        case .arrow(let from, let to): inputs.graph.arrow(from: from, to: to).map { .arrow($0) }
+        default: nil
+        }
+    }
+}
+
 enum GraphItem {
     case variable(GraphVariable?)
     case arrow(GraphArrow?)

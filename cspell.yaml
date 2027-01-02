@@ -66,6 +66,7 @@ words:
   - sdkroot
   - significand
   - simctl
+  - spacebar
   - startswith
   - subheadline
   - swiftc
