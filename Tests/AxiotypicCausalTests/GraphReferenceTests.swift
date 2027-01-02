@@ -60,11 +60,15 @@ private struct References: Decodable {
 }
 
 struct GraphReferenceTests {
-    @Test func sharedGraphs() throws {
+    private func references() throws -> [References.Example] {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let file = root.appendingPathComponent("test-data/axiotypic-dotnet/graphs.json")
-        let examples = try JSONDecoder().decode(References.self, from: Data(contentsOf: file)).graphs
+        return try JSONDecoder().decode(References.self, from: Data(contentsOf: file)).graphs
+    }
+
+    @Test func sharedGraphs() throws {
+        let examples = try references()
         #expect(!examples.isEmpty)
         for example in examples {
             let graph = try example.graph()
@@ -178,5 +182,109 @@ struct GraphReferenceTests {
             #expect(try question.checkAdjustment([]).isValid == unadjusted, "\(example.name)")
             #expect(try question.checkAdjustment([control.variable]).isValid == adjusted, "\(example.name)")
         }
+    }
+}
+
+// Match the .NET FrontDoorReferenceTests counts, and independently check the
+// paths for every measured set on each reachable pair in the shared graphs.
+extension GraphReferenceTests {
+    @Test func sharedFrontDoorChecks() throws {
+        let examples = try references()
+        #expect(examples.count == 41)
+        var checked = 0
+        var passed = 0
+        var withoutAdjustment: [String] = []
+        for example in examples {
+            let graph = try example.graph()
+            for pair in example.relatives where example.measured.contains(pair.variable) {
+                let t = pair.variable
+                for y in pair.descendants where example.measured.contains(y) {
+                    let question = try graph.totalEffect(of: t, on: y)
+                    var valid: [[String]] = []
+                    for members in subsets(example.measured, excluding: t, y).dropFirst() {
+                        checked += 1
+                        let result = try question.checkFrontDoor(members)
+                        let paths = FrontDoorPaths(arrows: graph.arrows, treatment: t, outcome: y)
+                        let expected = paths.failures(members)
+                        #expect(result.isValid == expected.isEmpty, "\(example.name) \(t) to \(y) through \(members)")
+                        #expect(result.diagnostics.map(\.code) == expected.map(\.code))
+                        for (finding, failure) in zip(result.diagnostics, expected) {
+                            let path = try #require(finding.path)
+                            #expect(failure.paths.contains(path.variables))
+                        }
+                        if expected.isEmpty {
+                            passed += 1
+                            valid.append(members)
+                        }
+                    }
+                    let found = try question.findFrontDoorSet()
+                    #expect((found == nil) == valid.isEmpty)
+                    if let found {
+                        #expect(valid.contains(found))
+                        if try !question.hasAdjustmentSet() {
+                            #expect(found == ["X"])
+                            withoutAdjustment.append("\(example.name) \(t) \(y)")
+                        }
+                    }
+                }
+            }
+        }
+        #expect(checked == 695 && passed == 65)
+        #expect(withoutAdjustment.sorted() == ["controlsModel2 Z Y", "controlsModel5 Z M", "controlsModel5 Z Y"])
+    }
+}
+
+// Enumerate simple paths on small graphs only. A collider opens when it or a
+// descendant is fixed. Any other interior variable must be free.
+private struct FrontDoorPaths {
+    let arrows: [CausalArrow]
+    let treatment: String
+    let outcome: String
+
+    func failures(_ members: [String]) -> [(code: FrontDoorCode, paths: [[String]])] {
+        let cut = arrows.filter { !members.contains($0.from) }
+        var active: Set<String> = [treatment]
+        for _ in 0..<cut.count {
+            for edge in cut where active.contains(edge.to) { active.insert(edge.from) }
+        }
+        let bypass = paths(from: treatment, to: outcome, in: cut).filter { path in
+            zip(path, path.dropFirst()).allSatisfy { cut.contains(CausalArrow($0, $1)) }
+        }
+        let upstream = members.flatMap { paths(from: treatment, to: $0, in: arrows) }.filter {
+            arrows.contains(CausalArrow($0[1], treatment)) && open($0, in: arrows, fixed: nil, active: [])
+        }
+        let downstream = members.flatMap { paths(from: $0, to: outcome, in: cut) }.filter {
+            open($0, in: cut, fixed: treatment, active: active)
+        }
+        let all = [
+            (FrontDoorCode.uninterceptedCausalPath, bypass), (.treatmentBackDoor, upstream),
+            (.outcomeBackDoor, downstream),
+        ]
+        return all.filter { !$0.1.isEmpty }
+    }
+
+    private func open(_ path: [String], in edges: [CausalArrow], fixed: String?, active: Set<String>) -> Bool {
+        for i in 1..<(path.count - 1) {
+            let collider = edges.contains(.init(path[i - 1], path[i])) && edges.contains(.init(path[i + 1], path[i]))
+            if collider ? !active.contains(path[i]) : path[i] == fixed { return false }
+        }
+        return true
+    }
+
+    private func paths(from start: String, to end: String, in edges: [CausalArrow]) -> [[String]] {
+        var result: [[String]] = []
+        func visit(_ current: String, after prefix: [String]) {
+            let path = prefix + [current]
+            if current == end {
+                result.append(path)
+                return
+            }
+            for edge in edges where edge.from == current || edge.to == current {
+                let next = edge.from == current ? edge.to : edge.from
+                if !path.contains(next) { visit(next, after: path) }
+            }
+        }
+        visit(start, after: [])
+        return result
     }
 }

@@ -80,6 +80,27 @@ Both list searches require a nonnegative limit. Check `isComplete` before treati
 A zero limit still tells you whether the search omitted any results. Cancel the calling Swift task to
 stop a search. Cancellation throws `CancellationError`.
 
+## Identify an effect through intermediate variables
+
+Suppose prior grade is unmeasured. If all the effect of tutoring on passing goes through practice,
+the front-door rule may identify the effect even when no adjustment works. The example above has
+a direct arrow from tutoring to passing, so practice alone misses that path.
+
+```swift
+let check = try effect.checkFrontDoor(["practice"])
+print(check.isValid)  // false
+print(check.diagnostics.first?.path?.variables ?? [])  // ["tutoring", "passed"]
+```
+
+Use ``TotalEffectQuestion/findFrontDoorSet()`` to search for a measured set. Every directed
+path from the treatment to the outcome must pass through the set. No open path starting with
+an arrow into the treatment may connect it to the set. Holding the treatment fixed must block all back-door paths from
+the set to the outcome. A set can include variables outside the causal paths.
+
+The search can return more variables than necessary. A missing set rules out this criterion only.
+The graph cannot tell you whether the data cover the combinations of treatment and intermediate
+values needed for estimation.
+
 ## Read a DAGitty graph
 
 ``DAGitty/read(_:)`` reads directed arrows, variable roles and positions from one `dag` block.
@@ -118,6 +139,12 @@ string equality and rejects that pair as duplicate names. To preserve both varia
 - ``AdjustmentSets``
 - ``AdjustmentDiagnostic``
 - ``AdjustmentCode``
+
+### Front-door analysis
+
+- ``FrontDoorCheck``
+- ``FrontDoorDiagnostic``
+- ``FrontDoorCode``
 
 ### Independence
 

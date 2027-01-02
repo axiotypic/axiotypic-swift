@@ -106,9 +106,13 @@ extension Links {
     // Two states per variable: arriving from a child (even), or from a parent (odd).
     // An arrival from a parent can leave by a parent only at an activated collider.
     func openTrail(from start: Int, to end: Int, toward: [Int?], allowColliders: Bool = true) throws -> OpenTrail? {
+        try openTrail(from: [start], to: end, toward: toward, allowColliders: allowColliders)
+    }
+
+    func openTrail(from starts: [Int], to end: Int, toward: [Int?], allowColliders: Bool = true) throws -> OpenTrail? {
         var previous = [Int](repeating: -1, count: 2 * parents.count)
-        var queue = [2 * start]
-        previous[2 * start] = 2 * start
+        var queue = starts.map { 2 * $0 }
+        for state in queue { previous[state] = state }
         var head = 0
         while head < queue.count {
             try Task.checkCancellation()
