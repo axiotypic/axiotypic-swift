@@ -49,6 +49,23 @@ struct GraphTests {
         #expect(try graph.isDSeparated("A", "D", given: ["C"]))
     }
 
+    @Test func equallyShortOpeningRoutesUseTheOrderOfTheInputs() throws {
+        let graph = try makeGraph(
+            ["A", "B", "C", "D", "E"],
+            [.init("A", "C"), .init("B", "C"), .init("C", "D"), .init("C", "E")])
+        let given = ["E", "D", "E"]
+        let path = try #require(try graph.openPath(from: "A", to: "B", given: given))
+        #expect(path.openingRoutes["C"] == ["C", "E"])
+        #expect(try !graph.isDSeparated("A", "B", given: given))
+        #expect(try graph.isPathOpen(path.variables, given: given))
+
+        // Adjustment checks always use declaration order, even for their explanations.
+        let check = try graph.totalEffect(of: "A", on: "B").checkAdjustment(given)
+        let opened = try #require(check.diagnostics.first { $0.code == .openedCollider })
+        #expect(opened.variables == ["D", "E"])
+        #expect(opened.path?.openingRoutes["C"] == ["C", "D"])
+    }
+
     @Test func colliderExplanationFollowsArrowOrder() throws {
         // The path through U is shorter, so the check searches separately for a collider.
         // Both A and B reach C, but the arrow from T to B comes first.

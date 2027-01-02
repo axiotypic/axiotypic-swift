@@ -60,6 +60,20 @@ struct GraphEditorTests {
         #expect(page.inputs.graph.variable(0)?.name == "Grade" && page.inputs.cause == 0)
     }
 
+    @Test func movingAfterDeletionUsesTheVariableID() throws {
+        var page = try editor()
+        try page.edit(.removeVariable(1))
+        let original = page.inputs
+        #expect(throws: GraphProblem.unknownVariable) { try page.edit(.move(1, x: 0, y: 0)) }
+        try page.beginDrag(.variable(2))
+        try page.previewMove(x: .nan, y: 0.3)
+        try page.finishDrag()
+        #expect(page.inputs.graph.variable(2)?.x == 0.5)
+        #expect(page.inputs.graph.variable(2)?.y == 0.3)
+        #expect(page.inputs.graph.variable(3) == original.graph.variable(3))
+        #expect(page.inputs.hasSameResults(as: original))
+    }
+
     @Test func dragArrowAndReconnectEitherEnd() throws {
         var page = try editor()
         try page.beginDrag(.newArrow(from: 2))

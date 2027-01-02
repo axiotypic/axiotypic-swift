@@ -92,9 +92,12 @@ for arrow in file.arrows {
 }
 ```
 
-An arrow refers to the indices of its endpoints in the variable list. This keeps the two variables
-distinct even if their names look the same but use different Unicode encodings. A ``DAGittyError``
-gives a line and column, both starting at one. The column counts UTF-16 code units.
+A ``DAGittyError`` gives a line and column, both starting at one. The column counts UTF-16 code units.
+
+Like .NET, the reader keeps names with different Unicode sequences distinct. For example, a single
+`é` and an `e` followed by a combining accent can name different variables. ``CausalGraph`` uses Swift
+string equality and rejects that pair as duplicate names. To preserve both variables, use
+`String(index)` as each graph name and keep the original names for display.
 
 ## Topics
 

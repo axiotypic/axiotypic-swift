@@ -16,7 +16,8 @@ public struct Series: Hashable, Sendable {
 
     /// Creates a series and checks it by the rules of the format.
     ///
-    /// The categories and labels must have the type of `values`. An empty set of either counts as none.
+    /// Categories and labels use the type of `values`. If you supply categories, they must cover every value
+    /// except missing values and `NaN`. The series omits empty categories and labels after these checks.
     public init(
         name: String? = nil,
         values: SeriesValues,

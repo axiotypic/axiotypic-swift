@@ -10,8 +10,11 @@ struct NoncentralStudentTDistributionTests {
         let right = try NoncentralStudentTDistribution(degreesOfFreedom: 38, noncentrality: shift)
         let left = try NoncentralStudentTDistribution(degreesOfFreedom: 38, noncentrality: -shift)
         let wrong = right.cumulativeProbability(-critical)
-        let power = right.upperProbability(critical) + wrong
-        let total = right.partialMean(above: critical) + left.partialMean(above: critical)
+        let correct = right.upperProbability(critical)
+        let power = correct + wrong
+        let total =
+            right.partialMean(above: critical, probability: correct)
+            + left.partialMean(above: critical, probability: wrong)
         #expect(abs(power - 0.094567327617303) < 1e-12)
         #expect(abs(wrong / power - 0.052730864706878) < 1e-12)
         #expect(abs(total / power / shift - 3.76740231852206) < 1e-11)
@@ -28,7 +31,8 @@ struct NoncentralStudentTDistributionTests {
         ]
         for (degrees, shift, cutoff, expected) in cases {
             let statistic = try NoncentralStudentTDistribution(degreesOfFreedom: degrees, noncentrality: shift)
-            #expect(abs(statistic.partialMean(above: cutoff) / expected - 1) < 1e-13)
+            let probability = statistic.upperProbability(cutoff)
+            #expect(abs(statistic.partialMean(above: cutoff, probability: probability) / expected - 1) < 1e-13)
         }
     }
 
@@ -51,7 +55,7 @@ struct NoncentralStudentTDistributionTests {
             #expect(abs(ratio - expected) <= 1e-13 * expected, "shift \(shift), got \(ratio)")
             if shift == -40 {
                 #expect(statistic.upperProbability(critical) == 0)
-                #expect(statistic.partialMean(above: critical) == 0)
+                #expect(statistic.partialMean(above: critical, probability: 0) == 0)
             }
         }
     }

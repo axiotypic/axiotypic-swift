@@ -56,7 +56,8 @@ public enum CausalGraphError: Error, Equatable {
 
 /// A directed acyclic graph of measured and unmeasured variables.
 ///
-/// Names are case sensitive. Declare each variable once. An arrow points from cause to effect.
+/// Names use Swift string equality. They are case sensitive, and canonically equivalent spellings
+/// identify the same variable. Declare each variable once. An arrow points from cause to effect.
 public struct CausalGraph: Sendable {
     /// The variables in declaration order.
     public let variables: [CausalVariable]
@@ -75,7 +76,9 @@ public struct CausalGraph: Sendable {
         var indices: [String: Int] = [:]
         for (i, variable) in variables.enumerated() {
             try Task.checkCancellation()
-            guard variable.name.contains(where: { !$0.isWhitespace }) else { throw CausalGraphError.emptyName(at: i) }
+            guard variable.name.unicodeScalars.contains(where: { !$0.properties.isWhitespace }) else {
+                throw CausalGraphError.emptyName(at: i)
+            }
             guard indices.updateValue(i, forKey: variable.name) == nil else {
                 throw CausalGraphError.duplicateVariable(at: i)
             }
@@ -145,13 +148,14 @@ public struct CausalGraph: Sendable {
 
     func conditioning(_ names: [String], excluding first: Int, _ second: Int) throws -> [Int] {
         var included: Set<Int> = []
+        var inputs: [Int] = []
         for name in names {
             try Task.checkCancellation()
             let i = try index(name)
             guard i != first && i != second else { throw CausalGraphError.conditionedEndpoint }
-            included.insert(i)
+            if included.insert(i).inserted { inputs.append(i) }
         }
-        return included.sorted()
+        return inputs
     }
 }
 

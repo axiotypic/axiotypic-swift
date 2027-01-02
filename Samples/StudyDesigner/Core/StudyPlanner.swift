@@ -34,10 +34,13 @@ struct StudyPlan: Sendable {
     let powerSize: PlannedSize
     let successSize: PlannedSize?
     let sizeCurve: SizeCurve
-    let sizePoints: [SizePoint]
+    let comparisons: [SizePoint]
     let curves: StudyCurves
 
     var assumptions: Assumptions { request.assumptions }
+
+    // A distant recommendation belongs in the table without stretching the chart.
+    var sizePoints: ArraySlice<SizePoint> { comparisons.prefix { $0.size <= sizeCurve.upper } }
 
     var rows: [SizePoint] {
         // Sample the stable grid first, so moving the selection does not move other rows.
@@ -48,7 +51,7 @@ struct StudyPlan: Sendable {
         }
         if let power = powerSize.size { sizes.insert(power) }
         if let success = successSize?.size { sizes.insert(success) }
-        return sizePoints.filter { sizes.contains($0.size) }
+        return comparisons.filter { sizes.contains($0.size) }
     }
 }
 
@@ -57,12 +60,13 @@ actor StudyPlanner {
 
     func plan(_ request: PlanRequest) throws -> StudyPlan {
         try Task.checkCancellation()
+        if let last, last.request == request { return last }
         let a = request.assumptions
         let test = try a.test()
         let gains = try a.gainSpread.map { try NormalDistribution(mean: a.gain, standardDeviation: $0) }
         let previous = last?.assumptions == a ? last : nil
-        let result = try test.result(size: request.size, effect: a.gain)
-        let success = try gains.map { try test.probabilityOfSuccess(size: request.size, effects: $0) }
+        let sameSize = previous?.request.size == request.size ? previous : nil
+        let result = try sameSize?.result ?? test.result(size: request.size, effect: a.gain)
         try Task.checkCancellation()
 
         let powerSize: PlannedSize
@@ -86,9 +90,23 @@ actor StudyPlanner {
             visible = max(visible, size)
         }
         let upper = min(PlanRequest.limit, Int(axisEnd(max(10, 1.35 * Double(visible))).rounded()))
+        // A probability depends on the size and assumptions, even when a new target
+        // changes the range of the chart. Only retain points from the last plan.
+        let known = Dictionary(uniqueKeysWithValues: (previous?.comparisons ?? []).map { ($0.size, $0) })
         func point(at size: Int) throws -> SizePoint {
-            let power = try test.power(size: size, effect: a.gain)
-            let chance = try gains.map { try test.probabilityOfSuccess(size: size, effects: $0) }
+            if let point = known[size] { return point }
+            let power: Double
+            if size == request.size {
+                power = result.power
+            } else if size == powerSize.size {
+                power = powerSize.probability
+            } else {
+                power = try test.power(size: size, effect: a.gain)
+            }
+            let chance = try gains.map { effects in
+                if let successSize, successSize.size == size { return successSize.probability }
+                return try test.probabilityOfSuccess(size: size, effects: effects)
+            }
             return SizePoint(size: size, power: power, success: chance)
         }
         let sizeCurve: SizeCurve
@@ -98,29 +116,20 @@ actor StudyPlanner {
             sizeCurve = try SizeCurve(upper: upper, evaluate: point)
         }
 
-        // Put the exact chances on both the chart and the table, even between grid points.
+        // Include the exact chances for the selection and both recommendations.
         var points = sizeCurve.points
-        if !points.contains(where: { $0.size == request.size }) {
-            points.append(SizePoint(size: request.size, power: result.power, success: success))
-        }
-        for size in recommendations where size <= upper && !points.contains(where: { $0.size == size }) {
+        for size in [request.size] + recommendations where !points.contains(where: { $0.size == size }) {
             try Task.checkCancellation()
-            let known = previous?.sizePoints.first { $0.size == size }
-            points.append(try known ?? point(at: size))
+            points.append(try point(at: size))
         }
         points.sort { $0.size < $1.size }
-
-        let curves: StudyCurves
-        if let previous, previous.request.size == request.size {
-            curves = previous.curves
-        } else {
-            curves = try StudyCurves(a, result: result, gains: gains)
-        }
+        let success = points.first { $0.size == request.size }?.success
+        let curves = try sameSize?.curves ?? StudyCurves(a, result: result, gains: gains)
         let smallestGain = try test.findEffect(size: request.size, target: request.target)
         let page = StudyPlan(
             request: request, result: result, smallestGain: smallestGain, success: success, powerSize: powerSize,
             successSize: successSize,
-            sizeCurve: sizeCurve, sizePoints: points, curves: curves)
+            sizeCurve: sizeCurve, comparisons: points, curves: curves)
         try Task.checkCancellation()
         last = page
         return page

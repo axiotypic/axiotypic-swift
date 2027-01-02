@@ -95,7 +95,7 @@ extension KeyedDecodingContainer<FieldName> {
         if part.contains("ord") { _ = try part.decode(Bool.self, forKey: "ord") }
 
         let isLabels = key.stringValue == "lbl"
-        let length = isLabels || part.contains("l") ? try part.decode(Int.self, forKey: "l") : nil
+        let length = try part.length(required: isLabels)
         let count: Int?
         if !isLabels {
             count = try? part.decode([Scalar].self, forKey: "v").count

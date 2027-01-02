@@ -82,18 +82,14 @@ private struct Part {
         }
 
         let isLabels = key.stringValue == "lbl"
-        let length = isLabels || container.contains("l") ? try container.decode(Int.self, forKey: "l") : nil
+        let length = try container.length(required: isLabels)
         if isLabels, length == 0, !container.contains("v") {
             labels = []
             values = .string([])
         } else {
-            labels =
-                isLabels
-                ? try container.nestedContainer(keyedBy: FieldName.self, forKey: "v").allKeys.map(\.stringValue)
-                    .sorted()
-                : []
-            let source = CellSource(container: container, allowsMissing: allowsMissing, isObject: isLabels)
-            values = try SeriesValues(type, from: source)
+            var source = CellSource(container: container, allowsMissing: allowsMissing, isObject: isLabels)
+            values = try SeriesValues(type, from: &source)
+            labels = source.labels
         }
         guard length == nil || length == values.count else {
             throw container.invalid("The length must be the number of values.", forKey: "l")
@@ -118,6 +114,17 @@ extension Decoder {
 }
 
 extension KeyedDecodingContainer<FieldName> {
+    /// Checks the declared length before reading the values, even for a column of an unknown type.
+    func length(required: Bool) throws -> Int? {
+        guard required || contains("l") else { return nil }
+        guard let length = try decode(IntegerCell<Int>.self, forKey: "l").value,
+            (0...Series.maximumCount).contains(length)
+        else {
+            throw invalid("The length must be between 0 and \(Series.maximumCount).", forKey: "l")
+        }
+        return length
+    }
+
     func check(allowing names: Set<String>) throws {
         if let other = allKeys.first(where: { !names.contains($0.stringValue) }) {
             throw invalid("The format has no such property.", forKey: other)

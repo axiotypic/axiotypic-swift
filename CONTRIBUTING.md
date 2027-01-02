@@ -11,12 +11,14 @@ Install Xcode 27 or later on a Mac. Then:
 | Command | What it does |
 | --- | --- |
 | `swift test` | Compiles the libraries and runs the tests |
-| `swift format --in-place --recursive Package.swift Sources Tests` | Corrects the format of the Swift files |
-| `swift format lint --strict --recursive Package.swift Sources Tests` | Checks the format and style, as CI does |
+| `swift format --in-place --recursive Package.swift Sources Tests Samples` | Formats the Swift files |
+| `swift format lint --strict --recursive Package.swift Sources Tests Samples` | Checks Swift style, as CI does |
 | `pnpm install`, then `pnpm lint` | Checks Markdown and spelling. This needs Node.js 26 and [pnpm](https://pnpm.io/installation). |
 
-CI runs these on macOS. It also builds the libraries for iOS, and runs the tests on an iPhone and an iPad simulator. To
-use a simulator yourself, open the package in Xcode, choose the simulator and select **Product > Test**.
+CI checks Swift on macOS and Markdown and spelling on Linux. It builds the libraries and Study Designer for Mac and
+iOS, then runs the package tests on a Mac and on iPhone and iPad simulators. The package tests cover the sample's
+calculations. To run its UI tests, open the [sample project](Samples/StudyDesigner), choose a destination in Xcode
+and select **Product > Test**.
 
 On Windows or Linux, you can compile and test in a container. This finds most mistakes, but the Foundation there is not
 the one on Apple devices, so wait for CI too:
@@ -61,7 +63,7 @@ move the paths into `files`, remove the extra pins and run the script again.
 ## Add a library
 
 1. Add a target, a test target and a product to `Package.swift`. Start the names with `Axiotypic`.
-2. Describe the library in `Sources/<name>/<name>.docc/<name>.md`, and add it to the table in [README.md](README.md).
+2. Describe the library in `Sources/<name>/<name>.docc/<name>.md` and add it to the table in [README.md](README.md).
 
 ## Release
 

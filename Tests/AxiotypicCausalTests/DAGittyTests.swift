@@ -60,6 +60,21 @@ struct DAGittyTests {
         }
     }
 
+    @Test func graphAndReaderAgreeOnWhitespace() throws {
+        // A combining accent after a space is a separate non-whitespace scalar.
+        let name = " \u{301}"
+        let file = try DAGitty.read("dag { \"\(name)\" }")
+        let graph = try makeGraph(file.variables.map(\.name), [])
+        #expect(graph.topologicalOrder == [name])
+    }
+
+    @Test func canonicallyEquivalentNamesRemainDistinctInAFile() throws {
+        let file = try DAGitty.read("dag { \"é\" -> \"e\u{301}\" }")
+        #expect(file.variables.count == 2)
+        #expect(file.arrows.first?.from == 0 && file.arrows.first?.to == 1)
+        #expect(throws: CausalGraphError.duplicateVariable(at: 1)) { try makeGraph(file.variables.map(\.name), []) }
+    }
+
     @Test func reportsTheSourceOfTheProblem() throws {
         // The first name occupies two UTF-16 code units. A CRLF starts one new line.
         let text = "dag {\r\n \"🎓\" <-> Y }"

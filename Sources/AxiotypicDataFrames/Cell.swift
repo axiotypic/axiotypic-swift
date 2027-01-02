@@ -67,6 +67,22 @@ extension Decoder {
     }
 }
 
+extension SingleValueDecodingContainer {
+    /// Reads zero even with an exponent outside the range of `Decimal`, such as 0e999999999.
+    fileprivate func decimal() throws -> Decimal? {
+        if let value = try? decode(Decimal.self) { return value }
+        return try decode(Double.self) == 0 ? .zero : nil
+    }
+
+    /// Checks the decimal first because `JSONDecoder` can drop a fraction when it reads an integer.
+    fileprivate func integer<Value: FixedWidthInteger & Decodable>(_ type: Value.Type) throws -> Value? {
+        guard let number = try decimal(), number.isZero || number.exponent >= 0 else { return nil }
+        if let value = try? decode(type) { return value }
+        // JSONDecoder refuses some whole numbers at the ends of the range, such as 1.8446744073709551615e19 as a UInt64.
+        return Value(number.description)
+    }
+}
+
 extension Encoder {
     fileprivate func write(_ value: (some Encodable)?) throws {
         var container = singleValueContainer()
@@ -153,12 +169,7 @@ struct IntegerCell<Value: FixedWidthInteger & Codable & Sendable>: Cell {
     init(_ value: Value?) { self.value = value }
 
     init(from decoder: any Decoder) throws {
-        value = try decoder.numberCell {
-            if let value = try? $0.decode(Value.self) { return value }
-            // JSONDecoder refuses some numbers at the ends of the range, such as 1.8446744073709551615e19 as a UInt64. A
-            // Decimal has all their digits, and its description is that of a whole number only if it is one.
-            return Value(try $0.decode(Decimal.self).description)
-        }
+        value = try decoder.numberCell { try $0.integer(Value.self) }
     }
 
     func encode(to encoder: any Encoder) throws { try encoder.write(value) }
@@ -174,7 +185,7 @@ struct TimestampCell: Cell {
     init(_ value: Timestamp?) { self.value = value }
 
     init(from decoder: any Decoder) throws {
-        let milliseconds: Int64? = try decoder.numberCell { try $0.decode(Int64.self) }
+        let milliseconds = try decoder.numberCell { try $0.integer(Int64.self) }
         value = try milliseconds.map {
             guard let value = Timestamp(millisecondsSince1970: $0) else { throw decoder.invalidValue }
             return value
@@ -194,8 +205,8 @@ struct DecimalCell: Cell {
 
     init(from decoder: any Decoder) throws {
         value = try decoder.cell {
-            let value = try $0.decode(Decimal.self)
-            return Self.isValid(value) ? value : nil
+            guard let value = try $0.decimal(), Self.isValid(value) else { return nil }
+            return value
         }
     }
 
@@ -203,7 +214,7 @@ struct DecimalCell: Cell {
 
     static func isValid(_ value: Decimal) -> Bool {
         guard value.isFinite, value.magnitude <= maximum else { return false }
-        return value.exponent >= -28 && value.significand.magnitude <= maximum
+        return value.isZero || (value.exponent >= -28 && value.significand.magnitude <= maximum)
     }
 
     static func double(_ value: Decimal) -> Double? { Double(value.description) }

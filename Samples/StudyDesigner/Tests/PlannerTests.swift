@@ -44,6 +44,14 @@ struct PlannerTests {
         #expect(page.report(.html).contains("95.22%"))
     }
 
+    @Test func targetAtTheCeilingUsesTheSamePrecision() async throws {
+        let ceiling = try NormalDistribution(mean: 5, standardDeviation: 3).upperProbability(0)
+        let fields = StudyInputs(gain: "5", size: "2", target: String(ceiling * 100))
+        let page = try await StudyPlanner().plan(#require(fields.request))
+        #expect(page.successSize?.status == .outOfReach)
+        #expect(page.ceilingLabel == page.targetLabel)
+    }
+
     @Test func sizeRangeIncludesNearbyRecommendations() async throws {
         let inputs = StudyInputs(gain: "5", size: "10")
         let page = try await StudyPlanner().plan(#require(inputs.request))
@@ -51,6 +59,17 @@ struct PlannerTests {
         #expect(page.sizeCurve.upper == 200)
         #expect(page.rows.contains { $0.size == 64 && $0.power >= page.request.target })
         #expect(page.rows.contains { $0.size == 148 && ($0.success ?? 0) >= page.request.target })
+    }
+
+    @Test func tableKeepsRecommendationsBeyondTheChart() async throws {
+        let fields = StudyInputs(gain: "5", size: "2")
+        let page = try await StudyPlanner().plan(#require(fields.request))
+        #expect(page.sizeCurve.upper == 10)
+        #expect(page.sizePoints.last?.size == 10)
+        #expect(page.rows.suffix(2).map(\.size) == [64, 148])
+        #expect(page.rows.first { $0.size == 64 }?.power == page.powerSize.probability)
+        #expect(page.rows.first { $0.size == 148 }?.success == page.successSize?.probability)
+        #expect(page.report(.markdown).contains("| 64 | 80.1% | 66.7% |"))
     }
 
     @Test func incompleteAndInvalidFields() {

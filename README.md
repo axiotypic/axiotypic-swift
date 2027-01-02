@@ -1,8 +1,8 @@
 # axiotypic-swift
 
-Open-source Swift libraries for apps on Apple devices. They give the same results as the .NET libraries in
-[axiotypic-dotnet](https://github.com/axiotypic/axiotypic-dotnet), so that an app and its server can share data and
-calculations.
+These Swift libraries let apps on Apple devices share data and calculations with a .NET server. We test both
+implementations with [the same examples](test-data/axiotypic-dotnet) from
+[axiotypic-dotnet](https://github.com/axiotypic/axiotypic-dotnet). Each library documents where Swift differs.
 
 | Library | What it does |
 | --- | --- |
@@ -11,7 +11,10 @@ calculations.
 | [`AxiotypicStatistics`](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md) | Calculates probabilities and quantiles for normal and t distributions, and plans t tests |
 | [`AxiotypicValues`](Sources/AxiotypicValues/AxiotypicValues.docc/AxiotypicValues.md) | Dates and times that keep the precision and offset of the .NET ones |
 
-The libraries have not reached version 1.0.0, so a new release can change an API. The
+Version 0.2.0 includes `AxiotypicDataFrames` and `AxiotypicValues`. The causal graph and statistics examples
+below use code added after that release. To try them before the next release, open this checkout in Xcode.
+
+Before version 1.0.0, a new minor release can change an API. The
 [release notes](https://github.com/axiotypic/axiotypic-swift/releases) describe each breaking change.
 
 ## Use a library
@@ -44,11 +47,8 @@ how much students practice, holding practice fixed would remove part of the effe
 `AxiotypicCausal` checks these choices against the arrows you specify. It reports paths that explain a
 failed check and finds alternative sets of measured variables. See the
 [tutoring example](Sources/AxiotypicCausal/AxiotypicCausal.docc/AxiotypicCausal.md).
-This library requires a newer release than the `0.2.0` used in the data frame example above.
 
 ## Calculate a probability
-
-`AxiotypicStatistics` requires a newer release than the `0.2.0` used in the data frame example above.
 
 `AxiotypicStatistics` uses `Double`. A normal distribution needs a finite mean and a positive, finite standard deviation.
 Student's t accepts 0.01 to 1e15 degrees of freedom, a finite location and a positive, finite scale.
@@ -66,8 +66,8 @@ let cutoff = try scores.upperQuantile(0.05)   // About 66.45
 To calculate the chance that a t test detects a given difference, see the
 [power example](Sources/AxiotypicStatistics/AxiotypicStatistics.docc/AxiotypicStatistics.md#calculate-the-power-of-a-t-test).
 
-Invalid distribution parameters and probabilities outside zero to one throw `DistributionError`. A calculation
-with a NaN input returns NaN. At probabilities zero and one, the lower quantile returns negative and positive
+Invalid distribution parameters and probabilities outside zero to one throw `DistributionError`. A distribution
+method given NaN returns NaN. At probabilities zero and one, the lower quantile returns negative and positive
 infinity, respectively. The upper quantile reverses those endpoints.
 
 ## Plan a t test

@@ -5,16 +5,19 @@ Read and write the JSON of Axiotypic data frames.
 ## Overview
 
 A ``DataFrame`` is a table of named columns, and each column is a ``Series``. The values are in an array of their own
-Swift type, so a chart can use them without a conversion.
+Swift type, so a chart can use them without a conversion. In this example, `na_int32` allows a missing
+integer. The second row contains `null`, which Swift reads as `nil`.
 
 ```swift
 import AxiotypicDataFrames
+import Foundation
 
+let data = Data(#"{"col":[{"name":"learned","vec":{"d":"na_int32","l":3,"v":[12,null,15]}}]}"#.utf8)
 let frame = try DataFrame(json: data)
 if let learned = frame["learned"], case .int32(let counts) = learned.values {
-    print(counts)  // [12, nil, 15]
+    print(counts == [12, nil, 15])  // true
 }
-print(frame["learned"]?.values.doubles)  // any numeric type, as Double
+let numbers = frame["learned"]?.values.doubles  // Any numeric column as an array of optional Double values.
 ```
 
 `DataFrame` and `Series` are `Codable`, so they can also be properties of your own types. To write them that way, set the
@@ -53,8 +56,8 @@ An app that people update rarely may prefer to show the other columns. Ask for t
 people what is missing:
 
 ```swift
-let frame = try PartialDataFrame(json: data).frame
-for column in frame.unsupportedColumns {
+let partial = try PartialDataFrame(json: data)
+for column in partial.frame.unsupportedColumns {
     print(column.name ?? "", column.type)  // such as "score int128"
 }
 ```
@@ -78,8 +81,7 @@ Swift accepts, rejects and writes what .NET does, except for these cases. None c
 - Labels are read in alphabetical order.
 - `JSONEncoder` and `JSONDecoder` take "é" and "e" with a combining accent to be one property. Swift rejects a set of
   labels that has both, and .NET accepts it. Columns and values can have both.
-- `JSONDecoder` drops a fraction that is too small for a `Double`. In a column of whole numbers, Swift reads
-  1.00000000000000001 as 1, and .NET rejects it.
+- Swift checks whole numbers with `Decimal`. A fraction beyond its precision can still be lost.
 - `JSONDecoder` reads 1.0 and 1e0 as the whole number 1. Swift accepts a length that is written like that, and .NET
   rejects it.
 - `JSONDecoder` rejects a number with an exponent that is out of range, such as 1e-400. .NET reads it as zero.
